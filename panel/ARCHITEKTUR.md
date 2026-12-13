@@ -35,14 +35,14 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 - **Firewall & Wege:** `nft.go` · `routes.go` (Ziel-Regeln) · `acl.go` (IP-Listen) · `lists.go` (Online-Listen) · `private.go` (private Ziele)
   · `netaccess.go` (Netzwerk → Zugriff) · `effective.go` (Hilfen für „Was gilt?“)
 - **Ausgänge:** `exits.go` (DB ↔ `exits`-Manager) · `exitlimits.go` · `blockcheck.go`, `blockpassive.go`, `blockprobe.go` (Block-Prüfung)
-- **Panel-DNS:** `dns.go` (Server, Anfragen) · `dns_cache.go` (Zwischenspeicher, Protokoll) · `dns_upstream.go` (Weiterreichen, Speedtest)
+- **Panel-DNS:** `dns.go` (Server, Anfragen) · `dns_cache.go` (Zwischenspeicher, Protokoll) · `dns_upstream.go` (Weiterreichen: `plan` wählt die Server, `noteServer` misst je Server und Weg und pausiert; Speedtest)
   · `dnsfilter.go` (Filterprofile, Blocklisten) · `dnslistedit.go` · `dnsauto.go` (Unbound/Auto-Wahl) · `dnslive.go` · `dnsrate.go`
   · `dnsext.go` (Geräte ohne VPN) · `encdns.go` (DoH/DoT) · `encdns_acme.go` (Let's Encrypt, Cloudflare) · `geo.go`
   · `unbound.go` (Selbstprüfung) · `unbound_groups.go` (Unbound je Gruppe)
 - **SmartDNS:** `smartdns.go` (Profile, Zuordnung, nft) · `smartproxy.go` (SNI-Proxy für Geräte ohne VPN) · `smartstats.go` (Statistik, nft-Zähler)
 - **Betrieb:** `notify.go` (Mail) · `alarms.go` · `attention.go` („Braucht Aufmerksamkeit“) · `hoststats.go` · `portcheck.go`
   · `exithist.go` (Live-Verlauf der Ausgänge, 30 Min.) · `update.go` (Update-Prüfung) · `selfupdate.go` (**Update aus dem Panel**, Wächter) · `points.go` (Wiederherstellungspunkte)
-  · `pkgupdate.go` (Paket-Updates) · `legacy.go` (Übernahme Bash-Setup) · `singbox.go` · `connlimit.go` · `lock_*.go`, `disk_*.go`
+  · `pkgupdate.go` (Paket-Updates anzeigen) · `pkgauto.go` (automatisch einspielen, unattended-upgrades) · `legacy.go` (Übernahme Bash-Setup) · `singbox.go` · `connlimit.go` · `lock_*.go`, `disk_*.go`
 
 ### `api` – HTTP
 - `api.go` **alle Routen**, Middleware, Sicherheitsheader · `auth.go` Anmeldung, Sitzungen, 2FA · `loginlock.go` · `account.go` Konto, Mail, Sicherung
@@ -80,7 +80,7 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
   - `Settings.svelte`: Allgemein, Sicherheit, Benachrichtigungen, Sicherung, Administratoren
 - **Bausteine:** `Chart` (alle Grafiken, `grain` = Kalender-Balken) · `PeriodPicker` (Zeitraum-Wahl, gespeichert als layout `period:<id>`) · `TrafficChart` · `Board` (anordenbare Fenster) · `Modal`, `Confirm`, `Info`, `Fold`, `Picker`
   · `TopologyMap`, `BuildMap` (Netzwerkkarten) · `RouteRules`, `PeerRoutes` · `DNSExternal`, `DNSLive`, `DNSListBrowser`
-  · `SmartLive`, `SmartStats` · `ExitLive`, `ExitTraffic` (beide mit `exit` = ein Ausgang), `ExitDetail`, `ServerDetail`, `CompareTable` (Vergleich heute/Woche/Monat/Jahr; Statistik → Server/Ausgänge) · `PanelUpdate`, `UpdatesPanel`, `RestorePoints` · `AlarmsPanel` · `NetAccess`
+  · `SmartLive`, `SmartStats` · `ExitLive`, `ExitTraffic` (beide mit `exit` = ein Ausgang), `ExitDetail`, `ServerDetail`, `CompareTable` (Vergleich heute/Woche/Monat/Jahr; Statistik → Server/Ausgänge) · `PanelUpdate`, `UpdatesPanel`, `RestorePoints` · `AlarmsPanel` · `NetAccess` · `StatTile` (Kennzahl mit Verlauf), `Donut` (beide DNS-Übersicht)
 
 ## Bauen, Testen, Ausführen
 

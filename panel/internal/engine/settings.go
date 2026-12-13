@@ -86,6 +86,14 @@ func ValidateSetting(k, v string) (string, error) {
 		if v != "0" && v != "1" {
 			v = "0"
 		}
+	case "pkg_auto":
+		if v != "0" && v != "security" && v != "all" {
+			return "", fmt.Errorf("Automatische Updates: aus, nur Sicherheitsupdates oder alle")
+		}
+	case "pkg_auto_hour":
+		if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 23 {
+			return "", fmt.Errorf("Automatische Updates: Stunde von 0 bis 23")
+		}
 	case "dns_log_days":
 		if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 365 {
 			return "", fmt.Errorf("DNS-Protokoll: Tage von 0 bis 365")

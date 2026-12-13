@@ -96,7 +96,7 @@ func (a *API) dnsOverview(w http.ResponseWriter, r *http.Request) {
 			"smart_grant": a.E.Setting("dns_smart_grant")},
 		"smart_state": a.E.SmartState(), "tls_state": a.E.EncDNSState(),
 		"unbound_installed": a.E.UnboundInstalled(), "unbound": a.E.UnboundHealth(), "auto_last": a.E.DNSAutoLast(),
-		"upstreams": a.E.DNSServerStats(), "ext": ext,
+		"upstreams": a.E.DNSServerStats(), "ext": ext, "paused_until": a.E.DNSPausedUntil(),
 		"info": info, "profiles": profiles, "smart": a.smartRows(), "lists": lists, "presets": dnsPresets, "dry_run": a.E.Sys.DryRun(),
 		"error": strings.TrimSpace(errs["dns"] + " " + errs["dnslog"]), "choices": a.scopeChoices(),
 	})

@@ -16,6 +16,9 @@
   import DNSLive from '../components/DNSLive.svelte';
   import DNSListBrowser from '../components/DNSListBrowser.svelte';
   import Board from '../components/Board.svelte';
+  import Chart from '../components/Chart.svelte';
+  import StatTile from '../components/StatTile.svelte';
+  import Donut from '../components/Donut.svelte';
   import SmartStats, { spark } from '../components/SmartStats.svelte';
 
   let { tab = 'overview' } = $props();
@@ -98,41 +101,84 @@
     }
   });
   const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
-  // Balken je Stunde: ganze Spanne, auch Stunden ohne Anfragen
+  // Verlauf in gleich langen Abschnitten über die ganze Spanne (auch Zeiten ohne Anfragen):
+  // Stunde, bei 7 Tagen 3 Stunden, bei 30 Tagen 12 Stunden. Zeile: [Stunde, Anfragen, gesperrt, Speicher, Fehler, Ø ms]
+  const step = $derived((hours <= 24 ? 1 : hours <= 168 ? 3 : 12) * 3600);
   const bars = $derived.by(() => {
     if (!stats) return [];
-    const now = Math.floor(Date.now() / 1000 / 3600) * 3600;
-    const n = Math.min(hours, 24 * 7);
-    const step = hours > 24 * 7 ? Math.ceil(hours / (24 * 7)) : 1;
-    const by = Object.fromEntries(stats.hours.map((h) => [h[0], h]));
+    const empty = () => ({ tot: 0, bl: 0, cached: 0, ms: 0, w: 0 });
+    const last = Math.floor(Date.now() / 1000 / step) * step;
+    const by = new Map();
+    for (const h of stats.hours) {
+      const t = Math.floor(h[0] / step) * step;
+      const b = by.get(t) || empty();
+      const ok = Math.max(0, h[1] - h[2] - (h[3] || 0) - (h[4] || 0));
+      b.tot += h[1];
+      b.bl += h[2];
+      b.cached += h[3] || 0;
+      b.ms += (h[5] || 0) * ok;
+      b.w += ok;
+      by.set(t, b);
+    }
     const out = [];
-    for (let i = n - 1; i >= 0; i -= 1) {
-      let tot = 0,
-        bl = 0;
-      const t0 = now - i * step * 3600;
-      for (let k = 0; k < step; k++) {
-        const h = by[t0 - k * 3600];
-        if (h) {
-          tot += h[1];
-          bl += h[2];
-        }
-      }
-      out.push({ ts: t0, tot, bl });
+    for (let t = last - (Math.round((hours * 3600) / step) - 1) * step; t <= last; t += step) {
+      const b = by.get(t) || empty();
+      out.push({ ts: t * 1000, tot: b.tot, bl: b.bl, cached: b.cached, ok: Math.max(0, b.tot - b.bl - b.cached), ms: b.w ? b.ms / b.w : 0 });
     }
     return out;
   });
-  // Achse: runder Höchstwert (1, 2, 2,5, 5 × 10ⁿ), Beschriftung der Zeit etwa alle 8 Balken
-  const maxBar = $derived.by(() => {
-    const m = Math.max(1, ...bars.map((b) => b.tot));
-    const p = 10 ** Math.floor(Math.log10(m));
-    return [1, 2, 4, 5, 10].map((f) => f * p).find((v) => v >= m);
+  const C_CACHED = 'color-mix(in srgb, var(--accent) 40%, var(--panel))';
+  const CHART = [
+    { key: 'ok', label: 'Beantwortet', color: 'var(--accent)' },
+    { key: 'cached', label: 'Aus dem Speicher', color: C_CACHED },
+    { key: 'bl', label: 'Gesperrt', color: 'var(--bad)' },
+  ];
+  const answers = $derived.by(() => {
+    if (!stats) return [];
+    const { total, blocked, cached, rewritten, errors } = stats;
+    return [
+      { label: 'Beantwortet', value: Math.max(0, total - blocked - cached - rewritten - errors), color: 'var(--accent)', onclick: () => showLog('ok') },
+      { label: 'Aus dem Speicher', value: cached, color: C_CACHED },
+      { label: 'Gesperrt', value: blocked, color: 'var(--bad)', onclick: () => showLog('blocked') },
+      { label: 'Eigene Antwort', value: rewritten, color: 'var(--muted)', onclick: () => showLog('rewritten') },
+      { label: 'Ohne Antwort', value: errors, color: 'var(--warn)', onclick: () => showLog('error') },
+    ];
   });
-  const xStep = $derived(Math.max(1, Math.ceil(bars.length / 8)));
-  const xLabel = (ts) => {
-    const d = new Date(ts * 1000);
-    const hh = String(d.getHours()).padStart(2, '0') + ':00';
-    return hours <= 24 ? hh : d.getHours() === 0 || hours > 24 * 7 ? day(ts) : `${day(ts)} ${hh}`;
-  };
+  // Domains auf den Sperrlisten der aktiven Profile (jede Liste einmal)
+  const usedLists = $derived.by(() => {
+    const ids = new Set(d.profiles.filter((p) => p.enabled).flatMap((p) => p.lists));
+    return d.lists.filter((l) => ids.has(l.id) && l.enabled && l.mode !== 'allow');
+  });
+  const listTotal = $derived(usedLists.reduce((a, l) => a + (l.total || 0), 0));
+  function showLog(action = '', peer = 0) {
+    filter = { q: '', peer, action };
+    go('/dns/log');
+  }
+  let allRows = $state({}); // Ranglisten, die ganz aufgeklappt sind
+
+  // Filter vorübergehend aussetzen
+  let pauseOpen = $state(false);
+  let nowTs = $state(Math.floor(Date.now() / 1000));
+  $effect(() => {
+    if (!d.paused_until) return;
+    const t = setInterval(() => (nowTs = Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(t);
+  });
+  const pausedFor = $derived(Math.max(0, (d.paused_until || 0) - nowTs));
+  const PAUSES = [
+    [5, '5 Minuten'],
+    [30, '30 Minuten'],
+    [60, '1 Stunde'],
+    [480, '8 Stunden'],
+  ];
+  async function pauseFilter(minutes) {
+    pauseOpen = false;
+    const r = await run(() => post('/dns/pause', { minutes }), minutes ? 'Filter pausiert' : 'Filter wieder eingeschaltet');
+    if (r) {
+      nowTs = Math.floor(Date.now() / 1000);
+      d.paused_until = r.paused_until;
+    }
+  }
 
   let check = $state({ peer: 0, name: '' });
   let checkRes = $state(null);
@@ -502,7 +548,7 @@
   const STRATEGY = [
     ['order', 'Reihenfolge', 'Der erste Server antwortet; die weiteren nur, wenn er ausfällt.'],
     ['fastest', 'Schnellster', 'Zuerst der Server mit der besten gemessenen Antwortzeit (wird laufend gemessen).'],
-    ['roundrobin', 'Reihum (Round Robin)', 'Anfragen gleichmäßig verteilen – keiner der Anbieter sieht alles.'],
+    ['roundrobin', 'Reihum (Round Robin)', 'Anfragen gleichmäßig verteilen – keiner der Anbieter sieht alles. Deutlich langsamere Server setzen aus.'],
     ['parallel', 'Parallel', 'An bis zu drei Server gleichzeitig, die erste Antwort gilt – am schnellsten, mehr Last.'],
   ];
   const TTLS = [
@@ -637,6 +683,16 @@
     </span>
     <span class="muted small">{fmtNum(d.info.devices)} {d.info.devices === 1 ? 'Gerät nutzt' : 'Geräte nutzen'} den Panel-DNS · {fmtNum(d.info.cached)} Antworten im Speicher{#if d.info.last}&nbsp;· letzte Anfrage {when(d.info.last)}{/if}</span>
     <span class="grow"></span>
+    {#if activeProfiles.length && !pausedFor}
+      <div class="pausewrap">
+        <button class="btn sm" onclick={() => (pauseOpen = !pauseOpen)} aria-expanded={pauseOpen} title="Sperren aller Filterprofile vorübergehend aussetzen"><Icon name="pause" size={14} /> Filter pausieren</button>
+        {#if pauseOpen}
+          <div class="pausemenu">
+            {#each PAUSES as [m, l]}<button onclick={() => pauseFilter(m)}>{l}</button>{/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
     <div class="segmented">
       {#each [[24, '24 h'], [168, '7 Tage'], [720, '30 Tage']] as [h, label]}
         <button class:active={hours === h} onclick={() => (hours = h)}>{label}</button>
@@ -644,19 +700,32 @@
     </div>
   </div>
 
+  {#if pausedFor}
+    <div class="notice warn" style="margin-bottom:14px">
+      <Icon name="pause" />
+      <span class="grow"><b>Filter pausiert</b> – noch {pausedFor >= 3600 ? `${Math.floor(pausedFor / 3600)}:${String(Math.floor((pausedFor % 3600) / 60)).padStart(2, '0')} Std.` : `${Math.floor(pausedFor / 60)}:${String(pausedFor % 60).padStart(2, '0')} Min.`} wird nichts gesperrt. Danach schaltet er sich von selbst wieder ein.</span>
+      <button class="btn sm primary" onclick={() => pauseFilter(0)}>Jetzt einschalten</button>
+    </div>
+  {/if}
+
+  {#snippet more(id, n)}
+    {#if n > 8}<button class="morebtn small" onclick={() => (allRows[id] = !allRows[id])}>{allRows[id] ? 'Weniger zeigen' : `Alle ${n} zeigen`}</button>{/if}
+  {/snippet}
   {#snippet toplist(title, rows, bl)}
     <div class="card">
       <div class="card-head"><h3>{title}</h3></div>
       <div class="toplist">
-        {#each rows as r}
-          <div class="toprow">
-            <span class="mono tiny ellipsis grow" title={r.name}>{r.name}</span>
-            <span class="tiny muted">{fmtNum(r.count)}</span>
+        {#each allRows[title] ? rows : rows.slice(0, 8) as r}
+          <div class="toprow rank" style="--p:{pct(r.count, rows[0].count)}%" class:red={bl}>
+            <span class="small ellipsis grow" title={r.name}>{r.name}</span>
+            <span class="small num2">{fmtNum(r.count)}</span>
+            <span class="tiny muted num">{pct(r.count, bl ? stats.blocked : stats.total)} %</span>
             <button class="btn sm icon ghost" title={bl ? 'Freigeben' : 'Sperren'} onclick={() => openQuick(r.name, bl)}><Icon name={bl ? 'check' : 'lock'} size={13} /></button>
           </div>
         {:else}
           <div class="muted small" style="padding:12px 14px">Noch nichts.</div>
         {/each}
+        {@render more(title, rows.length)}
       </div>
     </div>
   {/snippet}
@@ -713,42 +782,30 @@
   </div>
   {/snippet}
   {#snippet w_requests()}
-    <div class="card card-pad"><div class="muted tiny">Anfragen</div><div class="kpi">{fmtNum(stats.total)}</div></div>
+    <StatTile label="Anfragen" value={fmtNum(stats.total)} sub="von {fmtNum(stats.clients || 0)} {stats.clients === 1 ? 'Gerät' : 'Geräten'}" icon="activity" tone="accent" points={bars.map((b) => b.tot)} href="#/dns/log" onclick={() => showLog()} />
   {/snippet}
   {#snippet w_blocked()}
-    <div class="card card-pad"><div class="muted tiny">Gesperrt</div><div class="kpi bad-text">{fmtNum(stats.blocked)} <span class="tiny muted">{pct(stats.blocked, stats.total)} %</span></div></div>
+    <StatTile label="Gesperrt" value={fmtNum(stats.blocked)} sub="{pct(stats.blocked, stats.total)} % der Anfragen" icon="lock" tone="bad" points={bars.map((b) => b.bl)} href="#/dns/log" onclick={() => showLog('blocked')} />
+  {/snippet}
+  {#snippet w_listed()}
+    <StatTile label="Domains auf Blocklisten" value={fmtNum(listTotal)} sub="{usedLists.length} {usedLists.length === 1 ? 'Liste' : 'Listen'} in {activeProfiles.length} {activeProfiles.length === 1 ? 'Profil' : 'Profilen'}" icon="filter" tone="ok" href="#/dns/lists" />
   {/snippet}
   {#snippet w_cached()}
     <div class="card card-pad"><div class="muted tiny">Aus dem Speicher</div><div class="kpi">{pct(stats.cached, stats.total)} %</div></div>
   {/snippet}
   {#snippet w_avgms()}
-    <div class="card card-pad"><div class="muted tiny">Ø Antwortzeit (aufgelöst)</div><div class="kpi">{fmtNum(Math.round(stats.avg_ms))} ms</div></div>
+    <StatTile label="Ø Antwortzeit" value={fmtNum(Math.round(stats.avg_ms))} unit="ms" sub="{pct(stats.cached, stats.total)} % aus dem Speicher" icon="clock" tone="warn" points={bars.map((b) => b.ms)} href="#/dns/settings" />
   {/snippet}
   {#snippet w_chart()}
-  <div class="card card-pad">
-    <div class="row" style="gap:14px;margin-bottom:8px">
-      <strong class="small">Anfragen je {hours > 24 * 7 ? `${Math.ceil(hours / 168)} Stunden` : 'Stunde'}</strong>
-      <span class="tiny muted"><span class="sw"></span> aufgelöst <span class="sw bl"></span> gesperrt</span>
+    <Chart id="dns-verlauf" title="Anfragen" sub={hours <= 24 ? 'je Stunde' : `je ${step / 3600} Stunden`} series={CHART} points={bars} kinds={['bars', 'area', 'line']} bucket={step * 1000} from={bars[0]?.ts || 0} to={bars.length ? bars[bars.length - 1].ts + step * 1000 : 0} height={210} stack legend="sum">
+      {#snippet children()}{#if !stats.total}<div class="muted small">Im gewählten Zeitraum keine Anfragen protokolliert.</div>{/if}{/snippet}
+    </Chart>
+  {/snippet}
+  {#snippet w_answers()}
+    <div class="card">
+      <div class="card-head"><h3>Antworten <Info title="Antworten" text="Wie die Anfragen beantwortet wurden: von einem DNS-Server, aus dem Zwischenspeicher, gesperrt durch ein Filterprofil oder mit einer eigenen Antwort (auch SmartDNS). Anklicken öffnet das Protokoll dazu." /></h3></div>
+      <Donut items={answers} center="{pct(stats.blocked, stats.total)} %" centerSub="gesperrt" />
     </div>
-    <div class="hchart">
-      <div class="yax tiny muted" aria-hidden="true"><span>{fmtNum(maxBar)}</span><span>{maxBar >= 2 ? fmtNum(maxBar / 2) : ''}</span><span>0</span></div>
-      <div class="plot">
-        <div class="gl" style="top:0"></div>
-        <div class="gl" style="top:50%"></div>
-        <div class="bars">
-          {#each bars as b}
-            <div class="bar" title="{day(b.ts)} {clock(b.ts).slice(0, 5)} – {fmtNum(b.tot)} Anfragen, {fmtNum(b.bl)} gesperrt">
-              <div class="fill" style="height:{(b.tot / maxBar) * 100}%"><div class="blk" style="height:{b.tot ? (b.bl / b.tot) * 100 : 0}%"></div></div>
-            </div>
-          {/each}
-        </div>
-        <div class="xax tiny muted" aria-hidden="true">
-          {#each bars as b, i}<span>{i % xStep === 0 ? xLabel(b.ts) : ''}</span>{/each}
-        </div>
-      </div>
-    </div>
-    {#if !stats.total}<div class="muted small" style="margin-top:8px">Im gewählten Zeitraum keine Anfragen protokolliert.</div>{/if}
-  </div>
   {/snippet}
   {#snippet w_topdomains()}
     {@render toplist('Häufigste Domains', stats.top_domains, false)}
@@ -758,19 +815,18 @@
   {/snippet}
   {#snippet w_clients()}
     <div class="card">
-      <div class="card-head"><h3>Geräte</h3></div>
+      <div class="card-head"><h3>Aktivste Geräte</h3><span class="tiny muted">gesperrt</span></div>
       <div class="toplist">
-        {#each stats.top_clients as r}
-          <button class="toprow linkrow" onclick={() => {
-            filter = { q: '', peer: r.peer_id, action: '' };
-            go('/dns/log');
-          }}>
+        {#each allRows.clients ? stats.top_clients : stats.top_clients.slice(0, 8) as r}
+          <button class="toprow linkrow rank" style="--p:{pct(r.count, stats.top_clients[0].count)}%" title="Protokoll dieses Geräts öffnen" onclick={() => showLog('', r.peer_id)}>
             <span class="small ellipsis grow">{peerLabel(r.peer_id)}</span>
-            <span class="tiny muted">{fmtNum(r.count)}{#if r.blocked}&nbsp;· <span class="bad-text">{fmtNum(r.blocked)} gesperrt</span>{/if}</span>
+            <span class="small num2">{fmtNum(r.count)}</span>
+            <span class="tiny num {r.blocked ? 'bad-text' : 'muted'}" title="{fmtNum(r.blocked || 0)} gesperrt">{pct(r.blocked || 0, r.count)} %</span>
           </button>
         {:else}
           <div class="muted small" style="padding:12px 14px">Noch nichts.</div>
         {/each}
+        {@render more('clients', stats.top_clients.length)}
       </div>
     </div>
   {/snippet}
@@ -817,13 +873,28 @@
     </div>
   {/snippet}
   {#snippet w_upstreams()}
+    {@const ups = stats.upstreams || []}
+    {@const all = ups.reduce((a, x) => a + x.count, 0)}
+    {@const paused = (d.upstreams || []).filter((u) => u.paused)}
     <div class="card">
-      <div class="card-head"><h3>DNS-Server <Info title="DNS-Server im Zeitraum" text="Welcher DNS-Server die nicht zwischengespeicherten Anfragen beantwortet hat (aus dem Protokoll), mit mittlerer Antwortzeit. Gesperrte und gespeicherte Antworten fragen keinen Server." /></h3></div>
+      <div class="card-head">
+        <h3>DNS-Server <Info title="DNS-Server im Zeitraum" text="Welcher DNS-Server die nicht zwischengespeicherten Anfragen beantwortet hat (aus dem Protokoll), mit mittlerer Antwortzeit. Gesperrte und gespeicherte Antworten fragen keinen Server. Fällt ein Server zu oft aus, pausiert er: Er wird dann nur noch als letzter gefragt, im Hintergrund nachgemessen und kehrt von selbst zurück." /></h3>
+        <button class="btn sm" onclick={() => go('/dns/settings')}><Icon name="settings" size={14} /> Einstellen</button>
+      </div>
+      {#if paused.length}
+        <div style="padding:0 14px 10px">
+          <div class="notice warn small"><Icon name="pause" size={15} /><span>{paused.map((u) => srvName(u.server) + (u.via ? ` (über „${u.via}“)` : '')).join(', ')} {paused.length === 1 ? 'fällt' : 'fallen'} gerade zu oft aus und {paused.length === 1 ? 'pausiert' : 'pausieren'}.</span></div>
+        </div>
+      {/if}
       <div class="toplist">
-        {#each stats.upstreams || [] as r}
-          {@const all = stats.upstreams.reduce((a, x) => a + x.count, 0)}
-          <div class="toprow" title={r.name}><span class="small ellipsis grow">{srvName(r.name)}{#if srvName(r.name) !== srvHost(r.name)}&nbsp;<span class="mono tiny muted">{srvHost(r.name)}</span>{/if}</span><span class="share"><span style="width:{pct(r.count, all)}%"></span></span><span class="tiny muted num">{pct(r.count, all)} %</span><span class="tiny muted num">{r.ms} ms</span></div>
+        {#each allRows.ups ? ups : ups.slice(0, 8) as r}
+          <div class="toprow rank" style="--p:{pct(r.count, ups[0].count)}%" title={r.name}>
+            <span class="small ellipsis grow">{srvName(r.name)}{#if srvName(r.name) !== srvHost(r.name)}&nbsp;<span class="mono tiny muted">{srvHost(r.name)}</span>{/if}</span>
+            <span class="small num2">{pct(r.count, all)} %</span>
+            <span class="tiny num3 {r.ms > 300 ? 'warn-t' : 'muted'}">{fmtNum(r.ms || 0)} ms</span>
+          </div>
         {:else}<div class="muted small" style="padding:12px 14px">Noch nichts protokolliert.</div>{/each}
+        {@render more('ups', ups.length)}
       </div>
     </div>
   {/snippet}
@@ -873,30 +944,33 @@
     {/if}
   </div>
   {/snippet}
+  <!-- „dns-start“: neue Anordnung seit v0.40 (vorher „dns“) -->
   <Board
-    id="dns"
+    id="dns-start"
     widgets={[
-      { id: 'live', title: 'DNS live', w: 12, body: w_live, show: d.settings.enabled === '1' },
-      { id: 'filter', title: 'So wird gefiltert', w: 12, body: w_filter },
       { id: 'requests', title: 'Anfragen', w: 3, body: w_requests, show: !!stats },
       { id: 'blocked', title: 'Gesperrt', w: 3, body: w_blocked, show: !!stats },
-      { id: 'cached', title: 'Aus dem Speicher', w: 3, body: w_cached, show: !!stats },
+      { id: 'listed', title: 'Domains auf Blocklisten', w: 3, body: w_listed, show: !!stats },
       { id: 'avgms', title: 'Ø Antwortzeit', w: 3, body: w_avgms, show: !!stats },
-      { id: 'chart', title: 'Anfragen je Stunde', w: 12, body: w_chart, show: !!stats },
+      { id: 'chart', title: 'Verlauf der Anfragen', w: 8, body: w_chart, show: !!stats },
+      { id: 'answers', title: 'Antworten', w: 4, body: w_answers, show: !!stats },
+      { id: 'clients', title: 'Aktivste Geräte', w: 4, body: w_clients, show: !!stats },
       { id: 'topdomains', title: 'Häufigste Domains', w: 4, body: w_topdomains, show: !!stats },
       { id: 'topblocked', title: 'Am häufigsten gesperrt', w: 4, body: w_topblocked, show: !!stats },
-      { id: 'clients', title: 'Geräte', w: 4, body: w_clients, show: !!stats },
+      { id: 'upstreams', title: 'DNS-Server', w: 6, body: w_upstreams, show: !!stats },
+      { id: 'filter', title: 'So wird gefiltert', w: 6, body: w_filter },
+      { id: 'live', title: 'DNS live', w: 12, body: w_live, show: d.settings.enabled === '1' },
+      { id: 'cached', title: 'Aus dem Speicher', w: 3, body: w_cached, show: !!stats },
       { id: 'domains', title: 'Verschiedene Domains', w: 3, body: w_domains, show: !!stats },
       { id: 'latency', title: 'Antwortzeit Median / 95 %', w: 3, body: w_latency, show: !!stats },
       { id: 'nxdomain', title: '„Gibt es nicht“ (NXDOMAIN)', w: 3, body: w_nxdomain, show: !!stats },
-      { id: 'errors', title: 'Fehler (keine Antwort, SERVFAIL)', w: 3, body: w_errors, show: !!stats },
+      { id: 'errors', title: 'Fehler (keine Antwort, SERVFAIL)', w: 4, body: w_errors, show: !!stats },
+      { id: 'check', title: 'Domain prüfen', w: 8, body: w_check },
       { id: 'qtypes', title: 'Abfragetypen', w: 4, body: w_qtypes, show: !!stats },
       { id: 'reasons', title: 'Sperrgründe', w: 4, body: w_reasons, show: !!stats },
       { id: 'via', title: 'Weg der Anfragen', w: 4, body: w_via, show: !!stats },
-      { id: 'upstreams', title: 'DNS-Server', w: 4, body: w_upstreams, show: !!stats },
-      { id: 'nx', title: 'Namen ohne Antwort', w: 4, body: w_nx, show: !!stats },
-      { id: 'blockedby', title: 'Meiste Sperren je Gerät', w: 4, body: w_blockedby, show: !!stats },
-      { id: 'check', title: 'Domain prüfen', w: 12, body: w_check },
+      { id: 'nx', title: 'Namen ohne Antwort', w: 6, body: w_nx, show: !!stats },
+      { id: 'blockedby', title: 'Meiste Sperren je Gerät', w: 6, body: w_blockedby, show: !!stats },
     ]}
   />
 {:else if tab === 'log'}
@@ -1278,6 +1352,7 @@
         >Verteilung auf die DNS-Server <Info title="Verteilung" wide>
           <ul>{#each STRATEGY as [, l, t]}<li><b>{l}:</b> {t}</li>{/each}</ul>
           <p>Gilt auch für die DNS-Server der Ausgangsgruppen.</p>
+          <p>Fällt ein Server zu oft aus, pausiert er bei jeder Verteilung und kommt nur noch als letzter dran. Nachgemessen wird im Hintergrund, darauf wartet kein Gerät.</p>
         </Info></span
       >
       <div class="segmented">
@@ -1286,7 +1361,7 @@
       {#if d.upstreams?.length}
         <div class="tiny muted" style="margin-top:6px">
           Gemessen seit dem Start:
-          {#each d.upstreams as u, i}{i ? ' · ' : ' '}<span class="mono">{srvName(u.server)}</span> {u.ms} ms{u.fail ? ` (${u.fail} Ausfälle)` : ''}{/each}
+          {#each d.upstreams as u, i}{i ? ' · ' : ' '}<span class="mono">{srvName(u.server)}</span>{u.via ? ` (über „${u.via}“)` : ''} {u.ms} ms{u.fail ? ` (${u.fail} Ausfälle)` : ''}{/each}
         </div>
       {/if}
     </div>
@@ -1726,83 +1801,72 @@
   .bad-text {
     color: var(--bad);
   }
-  .hchart {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 8px;
-  }
-  .yax {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-end;
-    height: 120px;
-    line-height: 1;
-    margin-top: -4px;
-    padding-bottom: 0;
-  }
-  .plot {
+  .pausewrap {
     position: relative;
-    min-width: 0;
   }
-  .gl {
+  .pausemenu {
     position: absolute;
-    left: 0;
     right: 0;
-    border-top: 1px dashed var(--border);
-    pointer-events: none;
+    top: calc(100% + 4px);
+    z-index: 10;
+    min-width: 150px;
+    padding: 5px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-lg);
   }
-  .xax {
-    display: flex;
-    gap: 2px;
-    margin-top: 4px;
-    border-top: 1px solid var(--border);
-    padding-top: 3px;
-  }
-  .xax span {
-    flex: 1;
-    min-width: 2px;
-    white-space: nowrap;
-    overflow: visible;
-    width: 0;
-  }
-  .bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 120px;
-  }
-  .bar {
-    flex: 1;
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
-    min-width: 2px;
-  }
-  .fill {
+  .pausemenu button,
+  .morebtn {
+    display: block;
     width: 100%;
-    background: var(--accent);
-    opacity: 0.75;
-    border-radius: 2px 2px 0 0;
-    display: flex;
-    flex-direction: column-reverse;
-    overflow: hidden;
-    min-height: 0;
+    border: none;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-sm);
+    text-align: left;
+    padding: 7px 9px;
+    border-radius: 6px;
+    cursor: pointer;
   }
-  .blk {
-    background: var(--bad);
+  .morebtn {
+    color: var(--accent);
+    text-align: center;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
   }
-  .sw {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
-    background: var(--accent);
-    margin: 0 3px 0 8px;
-    vertical-align: -1px;
+  .pausemenu button:hover,
+  .morebtn:hover {
+    background: var(--panel-2);
   }
-  .sw.bl {
-    background: var(--bad);
+  /* Rangliste: Anteil am ersten Platz als Balken hinter der Zeile */
+  .rank {
+    position: relative;
+    isolation: isolate;
+  }
+  .rank::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    top: 3px;
+    bottom: 3px;
+    width: var(--p);
+    border-radius: 0 4px 4px 0;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .rank.red::before {
+    background: color-mix(in srgb, var(--bad) 12%, transparent);
+  }
+  .num2,
+  .num3 {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .num3 {
+    min-width: 58px;
   }
   .toplist {
     display: flex;

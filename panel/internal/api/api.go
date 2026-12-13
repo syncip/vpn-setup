@@ -170,6 +170,7 @@ func (a *API) Handler() http.Handler {
 	api.HandleFunc("GET /api/dns/presets/{i}/entries", a.auth(a.previewDNSPreset))
 	api.HandleFunc("GET /api/dns/log", a.auth(a.dnsLog))
 	api.HandleFunc("GET /api/dns/stats", a.auth(a.dnsStats))
+	api.HandleFunc("POST /api/dns/pause", a.auth(a.dnsPause))
 	api.HandleFunc("POST /api/dns/check", a.auth(a.dnsCheck))
 	api.HandleFunc("POST /api/dns/speedtest", a.auth(a.dnsSpeedTest))
 	api.HandleFunc("GET /api/dns/clients", a.auth(a.dnsExternal))
@@ -208,6 +209,7 @@ func (a *API) Handler() http.Handler {
 		}
 		writeJSON(w, a.E.CheckPkgUpdates(a.Version))
 	}))
+	api.HandleFunc("POST /api/updates/packages", a.auth(a.runPkgAuto))
 	api.HandleFunc("POST /api/updates/refresh", a.auth(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.E.RefreshPkgLists(a.Version)) }))
 	api.HandleFunc("POST /api/security/locks", a.auth(a.addLock))
 	api.HandleFunc("POST /api/security/locks/remove", a.auth(a.removeLock))

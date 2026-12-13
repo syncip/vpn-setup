@@ -149,9 +149,13 @@ func (e *Engine) Attention(version string) []AttentionItem {
 	pk := e.pkg.state
 	e.pkg.mu.Unlock()
 	if pk.Security > 0 {
-		add("pkg:security", "warn", fmt.Sprintf("%d Sicherheitsupdates für Debian-Pakete", pk.Security), fmt.Sprintf("Insgesamt %d Paket-Updates – einspielen mit „apt full-upgrade“ im Container.", pk.Debian), "#/system/updates")
+		level := "warn"
+		if e.pkgAutoOn() { // spielen sich von selbst ein; Fehler dabei stehen im Ereignisprotokoll
+			level = "info"
+		}
+		add("pkg:security", level, fmt.Sprintf("%d Sicherheitsupdates für Debian-Pakete", pk.Security), fmt.Sprintf("Insgesamt %d Paket-Updates. %s", pk.Debian, e.pkgHow()), "#/system/updates")
 	} else if pk.Debian > 0 {
-		add("pkg:debian", "info", fmt.Sprintf("%d Debian-Pakete aktualisierbar", pk.Debian), "Einspielen mit „apt full-upgrade“ im Container.", "#/system/updates")
+		add("pkg:debian", "info", fmt.Sprintf("%d Debian-Pakete aktualisierbar", pk.Debian), "Einspielen mit „apt full-upgrade“ im Container oder unter System → Updates alle Debian-Updates automatisch einspielen lassen.", "#/system/updates")
 	}
 	if pk.Binaries > 0 {
 		var names []string

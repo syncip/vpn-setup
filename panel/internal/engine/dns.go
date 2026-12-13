@@ -72,21 +72,28 @@ type dnsGate struct {
 	ttlMin   uint32
 	ttlMax   uint32
 	nocache  []string
+	pauseTo  int64  // Filter pausiert bis (Unix, 0 = nein; PauseDNSFilter)
 	strategy string // order | fastest | roundrobin | parallel
 	ub       unboundState
 	ubg      map[int64]string // Unbound-Instanz je Ausgangsgruppe (Gruppe → Adresse)
 	ubgState sync.Map         // Adresse der Instanz → *unboundState
 	rr       uint32
-	srv      map[string]*srvStat // Antwortzeiten je DNS-Server
+	srv      map[string]*srvStat // Antwortzeiten je DNS-Server und Weg (srvKey)
+	way      string              // Fingerabdruck der Wege – ändert er sich, sind gespeicherte Antworten hinfällig
 	live     dnsLive             // Anfragen je Sekunde (Live-Ansicht)
 }
 
 // srvStat: gemessene Antwortzeiten eines DNS-Servers (gleitender Mittelwert).
 type srvStat struct {
-	ms   float64
-	ok   int
-	fail int
-	last time.Time
+	ms       float64
+	ok       int
+	fail     int
+	last     time.Time
+	row      int           // Ausfälle in Folge
+	loss     float64       // gleitender Anteil der Ausfälle
+	lastFail string        // zuletzt unbeantwortete Frage
+	pause    time.Duration // Länge der letzten Pause
+	until    time.Time     // pausiert bis (Null = nicht pausiert), danach wird im Hintergrund nachgemessen
 }
 
 type dnsAnswer struct {
@@ -307,6 +314,7 @@ func (g *dnsGate) configure(e *Engine, srcs []srcPolicy, rt *routing) {
 		g.ttlMax = 86400
 	}
 	g.nocache = strings.Fields(e.Setting("dns_nocache"))
+	g.pauseTo = int64(atoi(e.St.GetSetting(dnsPauseKey, "0"), 0))
 	g.strategy = e.Setting("dns_strategy")
 	if dnsUpstream == nil && e.useUnbound() {
 		// Unbound löst selbst auf; die eingestellten Server springen nur ein, wenn er nicht antwortet
@@ -324,8 +332,11 @@ func (g *dnsGate) configure(e *Engine, srcs []srcPolicy, rt *routing) {
 			delete(g.cache, id)
 		}
 	}
-	// Antworten können vom Weg (Gruppe) abhängen – nach Änderungen neu fragen
-	g.answers = nil
+	// Antworten können vom Weg (Gruppe, aktiver Ausgang) abhängen – nur nach Änderungen daran neu fragen.
+	// Angewendet wird oft (jede Einstellung, jede geladene Liste); Filter greifen schon vor dem Speicher.
+	if way := fmt.Sprint(g.upstream, g.groups, g.ubg, g.ttlMin, g.ttlMax, g.nocache); way != g.way {
+		g.way, g.answers = way, nil
+	}
 	need := (len(g.srcs) > 0 || e.dnsPublic()) && (!e.Sys.DryRun() || dnsListen != fmt.Sprintf(":%d", dnsPort))
 	if need && g.udp == nil {
 		pc, err := net.ListenPacket("udp", dnsListen) // IPv4 und IPv6
@@ -563,6 +574,40 @@ func dnsReply(hdr dnsmessage.Header, q dnsmessage.Question, code dnsmessage.RCod
 	return out
 }
 
+const dnsPauseKey = "state:dns_pause"
+
+// paused: Sperren der Filterprofile vorübergehend aus (eigene Antworten gelten weiter).
+func (g *dnsGate) paused(now time.Time) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.pauseTo > now.Unix()
+}
+
+// PauseDNSFilter setzt die Sperren aller Filterprofile für die angegebene Zeit aus (0 = wieder an).
+// Danach schalten sie sich von selbst wieder ein; die Angabe übersteht einen Neustart.
+func (e *Engine) PauseDNSFilter(d time.Duration) (int64, error) {
+	to := int64(0)
+	if d > 0 {
+		to = time.Now().Add(d).Unix()
+	}
+	if err := e.St.SetSetting(dnsPauseKey, fmt.Sprint(to)); err != nil {
+		return 0, err
+	}
+	e.dns.mu.Lock()
+	e.dns.pauseTo = to
+	e.dns.mu.Unlock()
+	return to, nil
+}
+
+// DNSPausedUntil: Ende der Pause (0 = keine).
+func (e *Engine) DNSPausedUntil() int64 {
+	to := int64(atoi(e.St.GetSetting(dnsPauseKey, "0"), 0))
+	if to <= time.Now().Unix() {
+		return 0
+	}
+	return to
+}
+
 var (
 	null4 = netip.MustParseAddr("0.0.0.0")
 	null6 = netip.MustParseAddr("::")
@@ -656,7 +701,7 @@ func (g *dnsGate) handleWith(e *Engine, src netip.Addr, s *srcPolicy, query []by
 	}
 
 	// 1. Filterprofil
-	if act, detail, addrs := s.filt.verdict(name); act == "blocked" {
+	if act, detail, addrs := s.filt.verdict(name); act == "blocked" && !g.paused(start) {
 		if s.filt.NXDomain {
 			return done(dnsReply(hdr, q, dnsmessage.RCodeNameError, nil, 60), "blocked", detail, 0)
 		}

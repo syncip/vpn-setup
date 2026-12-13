@@ -144,7 +144,7 @@ type DNSStats struct {
 	Cached     int        `json:"cached"`
 	Errors     int        `json:"errors"`
 	AvgMS      float64    `json:"avg_ms"`
-	Hours      [][3]int64 `json:"hours"` // [Stunde (Unix), Anfragen, gesperrt]
+	Hours      [][6]int64 `json:"hours"` // [Stunde (Unix), Anfragen, gesperrt, aus dem Speicher, Fehler, Ø ms aufgelöster]
 	TopDomains []DNSCount `json:"top_domains"`
 	TopBlocked []DNSCount `json:"top_blocked"`
 	TopClients []DNSCount `json:"top_clients"`
@@ -165,7 +165,7 @@ type DNSStats struct {
 
 // DNSStats wertet das Protokoll aus (peerID 0 = alle Geräte).
 func (s *Store) DNSStats(since, peerID int64) (*DNSStats, error) {
-	st := &DNSStats{Hours: [][3]int64{}, TopDomains: []DNSCount{}, TopBlocked: []DNSCount{}, TopClients: []DNSCount{}}
+	st := &DNSStats{Hours: [][6]int64{}, TopDomains: []DNSCount{}, TopBlocked: []DNSCount{}, TopClients: []DNSCount{}}
 	cond, args := ` WHERE ts >= ?`, []any{since}
 	if peerID != 0 {
 		cond += ` AND peer_id = ?`
@@ -180,13 +180,14 @@ func (s *Store) DNSStats(since, peerID int64) (*DNSStats, error) {
 	if avg != nil {
 		st.AvgMS = *avg
 	}
-	rows, err := s.db.Query(`SELECT ts/3600*3600 AS h, COUNT(*), SUM(action='blocked') FROM dns_log`+cond+` GROUP BY h ORDER BY h`, args...)
+	rows, err := s.db.Query(`SELECT ts/3600*3600 AS h, COUNT(*), SUM(action='blocked'), SUM(action='cached'), SUM(action='error'),
+		CAST(COALESCE(AVG(CASE WHEN action='ok' THEN ms END),0) AS INTEGER) FROM dns_log`+cond+` GROUP BY h ORDER BY h`, args...)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
-		var h [3]int64
-		if err := rows.Scan(&h[0], &h[1], &h[2]); err != nil {
+		var h [6]int64
+		if err := rows.Scan(&h[0], &h[1], &h[2], &h[3], &h[4], &h[5]); err != nil {
 			rows.Close()
 			return nil, err
 		}

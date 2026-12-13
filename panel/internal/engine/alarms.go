@@ -367,7 +367,7 @@ func (e *Engine) evalAlarm(a *Alarm, c *alarmCtx) []alarmHit {
 		pk := e.pkg.state
 		e.pkg.mu.Unlock()
 		return one(pk.Security > 0 && float64(pk.Security) >= th, fmt.Sprintf("%d Sicherheitsupdates für Debian-Pakete", pk.Security),
-			fmt.Sprintf("Insgesamt %d Paket-Updates – einspielen mit „apt full-upgrade“ im Container.", pk.Debian), strconv.Itoa(pk.Security))
+			fmt.Sprintf("Insgesamt %d Paket-Updates. %s", pk.Debian, e.pkgHow()), strconv.Itoa(pk.Security))
 	case "unbound":
 		h := e.UnboundHealth()
 		if !h.On || h.Checked == 0 {

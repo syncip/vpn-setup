@@ -1,5 +1,5 @@
 <script>
-  // Paket-Updates: Panel, Xray, Hysteria2 und Debian-Pakete. Nur Anzeige – eingespielt wird im Container.
+  // Paket-Updates: Panel, Xray, Hysteria2 und Debian-Pakete; dazu die automatischen Updates (unattended-upgrades).
   //   compact: kurze Karte für die Übersicht (mit Link auf Zustand → Updates)
   import Icon from './Icon.svelte';
   import Info from './Info.svelte';
@@ -41,6 +41,26 @@
     if (r) d = r;
   }
 
+  // ---------- automatische Updates ----------
+  const MODES = [
+    ['0', 'Aus', 'Nichts automatisch einspielen'],
+    ['security', 'Sicherheitsupdates', 'Nur Pakete aus Debian-Security (empfohlen)'],
+    ['all', 'Alle Debian-Updates', 'Zusätzlich die normalen Fehlerkorrekturen der stabilen Debian-Version'],
+  ];
+  const au = $derived(d?.auto || { mode: '0', hour: 4 });
+  async function saveAuto(patch, msg) {
+    if (await run(() => put('/settings', patch), msg)) load();
+  }
+  async function installNow() {
+    busy = 'packages';
+    const r = await run(() => post('/updates/packages'), 'Updates werden eingespielt – das kann einige Minuten dauern');
+    busy = '';
+    if (r) {
+      d = r;
+      setTimeout(load, 8000);
+    }
+  }
+
   const bins = $derived((d?.items || []).filter((i) => i.kind !== 'debian'));
   const debs = $derived((d?.items || []).filter((i) => i.kind === 'debian'));
   const shownDebs = $derived(showAll ? debs : debs.filter((i) => i.security || i.relevant).length ? debs.filter((i) => i.security || i.relevant) : debs.slice(0, 10));
@@ -58,12 +78,12 @@
       <Icon name="download" size={16} /> Updates
       {#if !compact}
         <Info title="Updates" wide>
-          <p>Installiert wird nichts automatisch. Das Panel selbst lässt sich oben per Knopf aktualisieren, alles andere im Container.</p>
+          <p>Debian-Pakete spielt der Server auf Wunsch jede Nacht selbst ein (Vorgabe: nur Sicherheitsupdates). Panel, Xray und Hysteria2 bleiben dabei unberührt – das Panel lässt sich oben per Knopf aktualisieren.</p>
           {#if meta.docker}<p><b>Docker:</b> Panel, Xray, Hysteria2 und Debian-Pakete kommen zusammen mit einem neuen Image (<span class="mono">docker compose pull && docker compose up -d</span>).</p>{/if}
           <ul>
             <li><b>Panel:</b> oben mit „installieren“ – mit Wiederherstellungspunkt und automatischem Rücksprung.</li>
             <li><b>Xray, Hysteria2:</b> <span class="mono">bash vpn-setup.sh</span> im Container ausführen (aktualisiert beide).</li>
-            <li><b>Debian-Pakete:</b> <span class="mono">apt full-upgrade</span> im Container. Gezählt wird, was in den Paketlisten steht – die aktualisiert Debian meist selbst (apt-daily), sonst „Paketlisten aktualisieren“.</li>
+            <li><b>Debian-Pakete:</b> automatisch oder <span class="mono">apt full-upgrade</span> im Container. Gezählt wird, was in den Paketlisten steht – die aktualisiert Debian meist selbst (apt-daily), sonst „Paketlisten aktualisieren“.</li>
             <li>Das WireGuard-Kernelmodul liegt auf dem Proxmox-Host und lässt sich aus dem Container nicht prüfen.</li>
           </ul>
         </Info>
@@ -107,6 +127,42 @@
       {#each d.errors || [] as e}<div class="notice bad small"><Icon name="alert" size={16} /><span>{e}</span></div>{/each}
       {#if d.refresh_error}<div class="notice bad small"><Icon name="alert" size={16} /><span>Paketlisten: {d.refresh_error}</span></div>{/if}
     </div>
+    {#if !au.docker}
+      <div class="autobox">
+        <div class="row wrap" style="gap:8px 12px">
+          <strong class="small"><Icon name="shield" size={15} /> Automatisch einspielen</strong>
+          <div class="segmented sm">
+            {#each MODES as [v, l, t]}<button class:active={au.mode === v} title={t} onclick={() => saveAuto({ pkg_auto: v }, v === '0' ? 'Automatische Updates aus' : 'Automatische Updates an')}>{l}</button>{/each}
+          </div>
+          {#if au.mode !== '0'}
+            <label class="row small muted" style="gap:6px">täglich ab
+              <select class="input" style="width:auto" value={au.hour} onchange={(e) => saveAuto({ pkg_auto_hour: e.currentTarget.value }, 'Uhrzeit gespeichert')}>
+                {#each Array(24) as _, h}<option value={h}>{String(h).padStart(2, '0')}:00</option>{/each}
+              </select>
+            </label>
+          {/if}
+          <span class="grow"></span>
+          <button class="btn sm" onclick={installNow} disabled={!!busy || au.running}><Icon name={au.installed ? 'zap' : 'download'} size={14} /> {au.running || busy === 'packages' ? 'Läuft …' : au.installed ? 'Jetzt einspielen' : 'Einrichten und einspielen'}</button>
+        </div>
+        {#if !au.installed}
+          <div class="notice warn small"><Icon name="alert" size={16} /><span>Das Debian-Paket „unattended-upgrades“ fehlt noch – „Einrichten“ installiert es (oder <span class="mono">bash vpn-setup.sh</span>). Vorher wird nichts automatisch eingespielt.</span></div>
+        {/if}
+        {#if au.last}
+          <div class="small">
+            {#if au.last.state === 'ok'}<span class="badge ok">eingespielt</span> {date(au.last.at, true)}: <span class="mono tiny">{au.last.packages?.join(', ')}</span>
+            {:else if au.last.state === 'none'}<span class="badge ok">geprüft</span> {date(au.last.at, true)}: alles war aktuell
+            {:else if au.last.state === 'error'}<span class="badge bad">fehlgeschlagen</span> {date(au.last.at, true)}: {au.last.error}. Einzelheiten: <span class="mono tiny">/var/log/unattended-upgrades/</span>
+            {:else}<span class="badge">läuft</span> seit {date(au.last.at, true)}{/if}
+          </div>
+        {:else if au.installed}
+          <div class="small muted">Noch kein automatischer Lauf.</div>
+        {/if}
+        {#if au.stale?.length}
+          <div class="notice small"><Icon name="refresh" size={16} /><span>Diese Dienste laufen noch mit der alten Fassung einer aktualisierten Bibliothek, bis sie neu starten (trennt kurz deren Verbindungen): <span class="mono tiny">systemctl restart {au.stale.join(' ')}</span></span></div>
+        {/if}
+        <div class="tiny muted">Der Server startet dabei nie von selbst neu. Dienste wie nginx oder OpenVPN können beim Update kurz neu starten. Geänderte Konfigurationsdateien bleiben erhalten.</div>
+      </div>
+    {/if}
     <div class="table-wrap">
       <table class="table">
         <thead><tr><th>Programm</th><th>Installiert</th><th>Neueste</th><th>Einspielen</th></tr></thead>
@@ -128,7 +184,7 @@
     </div>
     <div class="card-head" style="border-top:1px solid var(--border)">
       <h3 class="small">Debian-Pakete {#if debs.length}<span class="muted">({debs.length})</span>{/if}</h3>
-      {#if debs.length}<span class="small muted">Einspielen: <span class="mono">apt full-upgrade</span> im Container</span>{/if}
+      {#if debs.length && !meta.docker}<span class="small muted">{#if au.installed && au.mode === 'all'}kommen automatisch{:else}{au.installed && au.mode === 'security' ? 'Sicherheit automatisch, der Rest mit ' : 'Einspielen: '}<span class="mono">apt full-upgrade</span> im Container{/if}</span>{/if}
     </div>
     <div class="table-wrap">
       <table class="table">
@@ -153,6 +209,19 @@
 </div>
 
 <style>
+  .autobox {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 12px var(--pad-x);
+    border-top: 1px solid var(--border);
+    background: var(--panel-2);
+  }
+  .autobox strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
   .list {
     display: flex;
     flex-direction: column;

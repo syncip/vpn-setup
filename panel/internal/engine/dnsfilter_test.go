@@ -247,6 +247,23 @@ func TestPanelDNS(t *testing.T) {
 	if code != dnsmessage.RCodeSuccess || strings.Join(got, " ") != "0.0.0.0" {
 		t.Errorf("gesperrt (Anna): %v %v", code, got)
 	}
+	// Pause: Sperren setzen aus, eigene Antworten gelten weiter, ein erneutes Anwenden ändert nichts daran
+	if to, err := e.PauseDNSFilter(5 * time.Minute); err != nil || e.DNSPausedUntil() != to {
+		t.Errorf("Pause: %v %v", to, err)
+	}
+	e.dns.configure(e, srcs, e.routing())
+	if _, got = answers(t, e.dns.handle(e, annaIP, dnsQuery("x.ads.example.com.", dnsmessage.TypeA), false)); strings.Join(got, " ") != "198.51.100.9" {
+		t.Errorf("trotz Pause gesperrt: %v", got)
+	}
+	if _, got = answers(t, e.dns.handle(e, annaIP, dnsQuery("nas.home.", dnsmessage.TypeA), false)); strings.Join(got, " ") != "192.168.1.10" {
+		t.Errorf("eigene Antwort in der Pause: %v", got)
+	}
+	if _, err := e.PauseDNSFilter(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, got = answers(t, e.dns.handle(e, annaIP, dnsQuery("x.ads.example.com.", dnsmessage.TypeA), false)); strings.Join(got, " ") != "0.0.0.0" {
+		t.Errorf("nach der Pause: %v", got)
+	}
 	if _, got = answers(t, e.dns.handle(e, annaIP, dnsQuery("good.ads.example.com.", dnsmessage.TypeA), false)); strings.Join(got, " ") != "198.51.100.9" {
 		t.Errorf("Ausnahme aus der Liste: %v", got)
 	}
@@ -326,7 +343,7 @@ func TestPanelDNS(t *testing.T) {
 	if err != nil || st.Total < 10 || st.Blocked < 3 || st.Cached < 1 || len(st.TopBlocked) == 0 || len(st.TopClients) != 2 {
 		t.Errorf("Auswertung: %+v %v", st, err)
 	}
-	if rows, _ := e.St.DNSLog(store.DNSLogFilter{Query: "ads.example", PeerID: annaPhone.ID}); len(rows) != 2 {
+	if rows, _ := e.St.DNSLog(store.DNSLogFilter{Query: "ads.example", PeerID: annaPhone.ID}); len(rows) != 4 { // 3 × x.ads (davon einmal in der Pause), 1 × good.ads
 		t.Errorf("Suche: %+v", rows)
 	}
 	if info := e.DNSInfo(); info.Devices != 2 || info.Blocked < 3 {

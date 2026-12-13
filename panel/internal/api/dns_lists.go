@@ -3,6 +3,7 @@ package api
 // DNS: Blocklisten (auch durchsuchen/anpassen) sowie Protokoll und Auswertung.
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -201,6 +202,32 @@ func (a *API) dnsStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, st)
+}
+
+// dnsPause setzt die Sperren der Filterprofile für einige Minuten aus (0 = wieder einschalten).
+func (a *API) dnsPause(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Minutes int `json:"minutes"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	if in.Minutes < 0 || in.Minutes > 24*60 {
+		errJSON(w, http.StatusBadRequest, "Pause: höchstens 24 Stunden")
+		return
+	}
+	to, err := a.E.PauseDNSFilter(time.Duration(in.Minutes) * time.Minute)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if in.Minutes > 0 {
+		a.E.Log("warn", fmt.Sprintf("DNS-Filter für %d Minuten pausiert von %s", in.Minutes, adminOf(r).Username))
+	} else {
+		a.E.Log("info", "DNS-Filter wieder eingeschaltet von "+adminOf(r).Username)
+	}
+	writeJSON(w, map[string]any{"paused_until": to})
 }
 
 func (a *API) dnsCheck(w http.ResponseWriter, r *http.Request) {

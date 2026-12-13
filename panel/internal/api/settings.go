@@ -63,6 +63,16 @@ func (a *API) savePlan(w http.ResponseWriter, r *http.Request, p *store.Plan) {
 	writeJSON(w, p)
 }
 
+// runPkgAuto spielt Debian-Updates jetzt ein (was, legt die Einstellung pkg_auto fest).
+func (a *API) runPkgAuto(w http.ResponseWriter, r *http.Request) {
+	if err := a.E.RunPkgAutoNow(); err != nil {
+		errJSON(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	a.E.Log("info", "Paket-Updates von Hand gestartet von "+adminOf(r).Username)
+	writeJSON(w, a.E.PkgUpdates(a.Version))
+}
+
 func (a *API) createPlan(w http.ResponseWriter, r *http.Request) { a.savePlan(w, r, &store.Plan{}) }
 
 func (a *API) updatePlan(w http.ResponseWriter, r *http.Request) {

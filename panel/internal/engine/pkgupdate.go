@@ -15,7 +15,7 @@ import (
 )
 
 // Paket-Updates: zeigt neue Versionen von Xray, Hysteria2 und den Debian-Paketen an – installiert
-// wird nichts. Xray/Hysteria2: installierte Version vom Programm, neueste von GitHub (nur mit
+// wird hier nichts (Debian-Pakete automatisch: pkgauto.go). Xray/Hysteria2: installierte Version vom Programm, neueste von GitHub (nur mit
 // update_check=1). Debian: Simulation „apt-get -s dist-upgrade“ (verändert nichts); sie sieht nur,
 // was in den Paketlisten steht. Die Listen aktualisiert Debian meist selbst (apt-daily.timer),
 // sonst der Knopf „Paketlisten aktualisieren“ oder pkg_refresh=1 (täglich apt-get update).
@@ -45,6 +45,7 @@ type PkgUpdates struct {
 	AutoLists  bool      `json:"auto_lists"`
 	DryRun     bool      `json:"dry_run,omitempty"`
 	RefreshErr string    `json:"refresh_error,omitempty"`
+	Auto       PkgAuto   `json:"auto"` // automatische Updates (pkgauto.go)
 }
 
 type pkgState struct {
@@ -148,6 +149,7 @@ func (e *Engine) PkgUpdates(version string) PkgUpdates {
 	s.Disabled = e.Setting("update_check") == "0"
 	s.AutoLists = e.Setting("pkg_refresh") == "1"
 	s.DryRun = e.Sys.DryRun()
+	s.Auto = e.PkgAutoState()
 	u := e.Update(version)
 	panel := PkgItem{Name: "VPN-Panel", Kind: "panel", Installed: version, Latest: u.Latest, Available: u.Available, URL: u.URL}
 	s.Items = append([]PkgItem{panel}, s.Items...)

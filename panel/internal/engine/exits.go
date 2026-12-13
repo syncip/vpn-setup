@@ -144,6 +144,9 @@ func (e *Engine) flushGroupDNS(gid int64) {
 	if err != nil || !exits.GroupFrom(o).Rotate.FlushDNS {
 		return
 	}
+	e.dns.mu.Lock()
+	e.dns.answers = nil
+	e.dns.mu.Unlock()
 	unit := "vpn-unbound@g" + strconv.FormatInt(gid, 10)
 	if e.Sys.DryRun() || e.unitActive(unit) {
 		go func() { _, _ = e.Sys.Run("systemctl", "restart", unit) }()

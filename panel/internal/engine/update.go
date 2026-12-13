@@ -62,10 +62,17 @@ func (e *Engine) updateOffer(current string) UpdateInfo {
 func (e *Engine) RunUpdateCheck(stop <-chan struct{}, current string) {
 	t := time.NewTimer(30 * time.Second)
 	defer t.Stop()
+	minute := time.NewTicker(time.Minute)
+	defer minute.Stop()
 	for {
 		select {
 		case <-stop:
 			return
+		case <-minute.C:
+			if e.watchPkgAuto() { // gerade automatisch eingespielt → Anzeige und Hinweise auffrischen
+				e.CheckPkgUpdates(current)
+			}
+			continue
 		case <-t.C:
 		}
 		if e.Setting("update_check") != "0" && !e.Sys.DryRun() {

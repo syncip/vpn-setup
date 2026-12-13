@@ -97,7 +97,7 @@
     <div class="ups">
       <div class="row" style="gap:6px;margin-bottom:6px">
         <strong class="small">DNS-Server seit dem Start</strong>
-        <Info title="DNS-Server" text="Welcher DNS-Server die Anfragen beantwortet hat, die nicht aus dem Speicher kamen – seit dem letzten Start des Dienstes. Mit Unbound als Resolver beantwortet Unbound fast alles; die anderen springen nur ein, wenn er nicht antwortet. Antwortzeit = gleitender Mittelwert." />
+        <Info title="DNS-Server" text="Welcher DNS-Server die Anfragen beantwortet hat, die nicht aus dem Speicher kamen – seit dem letzten Start des Dienstes. Mit Unbound als Resolver beantwortet Unbound fast alles; die anderen springen nur ein, wenn er nicht antwortet. Antwortzeit = gleitender Mittelwert. Derselbe Server über eine Ausgangsgruppe steht in einer eigenen Zeile. „Pausiert“ = fällt zu oft aus und wird gerade nur als letzter gefragt." />
       </div>
       {#if d?.unbound?.on && !d.unbound.ok}
         <div class="notice bad small ubdown">
@@ -119,13 +119,13 @@
       {/each}
       {#each d?.upstreams || [] as u}
         <div class="up">
-          <span class="small strong ellipsis" title={u.server}>{u.name}</span>
+          <span class="small strong ellipsis" title="{u.server}{u.via ? ` über „${u.via}“` : ''}">{u.name}{#if u.via}&nbsp;<span class="tiny muted">über {u.via}</span>{/if}</span>
           <span class="mono tiny muted ellipsis">{u.server.replace(/:53$/, '')}</span>
           <span class="share"><span style="width:{u.share}%"></span></span>
           <span class="tiny num">{u.share} %</span>
           <span class="tiny muted num">{fmtNum(u.ok)}×</span>
           <span class="tiny num">{u.ms} ms</span>
-          <span class="tiny num {u.fail ? 'warn-text' : 'muted'}">{u.fail ? `${fmtNum(u.fail)} Ausf.` : ''}</span>
+          <span class="tiny num {u.fail ? 'warn-text' : 'muted'}" title={u.paused ? 'Fällt zu oft aus – pausiert, wird nur als letzter gefragt' : ''}>{u.paused ? 'pausiert · ' : ''}{u.fail ? `${fmtNum(u.fail)} Ausf.` : ''}</span>
         </div>
       {:else}
         <div class="muted small">Noch keine Anfrage an einen DNS-Server.</div>
@@ -167,7 +167,7 @@
   }
   .up {
     display: grid;
-    grid-template-columns: minmax(80px, 140px) minmax(70px, 1fr) 90px 48px 64px 56px 64px;
+    grid-template-columns: minmax(80px, 200px) minmax(70px, 1fr) 90px 48px 64px 56px minmax(64px, 130px);
     gap: 8px;
     align-items: center;
     padding: 3px 0;

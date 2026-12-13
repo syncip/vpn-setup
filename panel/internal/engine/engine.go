@@ -83,15 +83,17 @@ var settingDefaults = map[string]string{
 	"public_port":         "443",
 	"trust_cloudflare":    "1",
 	"session_hours":       "168",
-	"login_max_fails":     "8",   // Login-Sperre: Fehlversuche je Adresse …
-	"login_window":        "15",  // … innerhalb dieser Minuten
-	"login_lock":          "15",  // Sperrdauer in Minuten
-	"login_lock_grow":     "1",   // Dauer bei Wiederholung innerhalb eines Tages verdoppeln (max. 24 h)
-	"login_allow":         "",    // Adressen/Netze, die nie gesperrt werden
-	"pkg_refresh":         "0",   // Paketlisten (apt-get update) täglich selbst aktualisieren
-	"update_check":        "1",   // 0 = nicht bei GitHub nach neuen Versionen fragen
-	"exit_speedtest":      "360", // Minuten zwischen Geschwindigkeitstests der Ausgänge, 0 = aus
-	"dns_enabled":         "1",   // Panel-DNS für WireGuard-/OpenVPN-Geräte
+	"login_max_fails":     "8",        // Login-Sperre: Fehlversuche je Adresse …
+	"login_window":        "15",       // … innerhalb dieser Minuten
+	"login_lock":          "15",       // Sperrdauer in Minuten
+	"login_lock_grow":     "1",        // Dauer bei Wiederholung innerhalb eines Tages verdoppeln (max. 24 h)
+	"login_allow":         "",         // Adressen/Netze, die nie gesperrt werden
+	"pkg_refresh":         "0",        // Paketlisten (apt-get update) täglich selbst aktualisieren
+	"pkg_auto":            "security", // Debian-Pakete automatisch einspielen: 0 = aus | security | all (pkgauto.go)
+	"pkg_auto_hour":       "4",        // … täglich ab dieser Stunde
+	"update_check":        "1",        // 0 = nicht bei GitHub nach neuen Versionen fragen
+	"exit_speedtest":      "360",      // Minuten zwischen Geschwindigkeitstests der Ausgänge, 0 = aus
+	"dns_enabled":         "1",        // Panel-DNS für WireGuard-/OpenVPN-Geräte
 	"dns_upstream":        "1.1.1.1, 9.9.9.9",
 	"dns_log_days":        "7",        // Aufbewahrung des DNS-Protokolls in Tagen, 0 = nicht protokollieren
 	"private_block":       "1",        // VPN-Nutzer erreichen keine privaten Netze / den Server selbst
@@ -305,6 +307,7 @@ func (e *Engine) applyLocked() error {
 	}
 	e.applySmart(e.SmartDomains())
 	e.applyEncDNS()
+	e.applyPkgAuto()
 	if err := e.applyNginx(snap); err != nil {
 		errs = append(errs, "nginx: "+err.Error())
 		e.setErr("nginx", err.Error())

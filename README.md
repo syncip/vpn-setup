@@ -75,7 +75,13 @@ Beim ersten Start fragt das Script nach:
 - **Panel-Domain** (optional) – z. B. `panel.example.org` über Cloudflare-Proxy.
 
 Die ausgehende Netzwerkschnittstelle erkennt das Script selbst. Das Panel-Programm kommt aus dem
-neuesten Release. Erneut ausführen aktualisiert alles; Daten und Einstellungen bleiben.
+neuesten Release und wird gegen dessen SHA-256-Prüfsumme geprüft. Erneut ausführen aktualisiert alles; Daten
+und Einstellungen bleiben. Das Panel (und damit der DNS der Geräte) steht dabei nur für den Programmwechsel
+am Ende kurz still; bricht das Script ab, läuft das Panel danach wieder.
+
+Für TCP-Verbindungen (VLESS, OpenVPN über TCP, Proxy) schaltet das Script die Staukontrolle **BBR** ein, wenn
+der Kernel sie anbietet (`BBR=0 bash vpn-setup.sh` lässt sie weg). In einem Container muss der Host dafür das
+Modul `tcp_bbr` laden, siehe unten.
 
 ```bash
 bash vpn-setup.sh --neu                                   # Domains neu abfragen
@@ -104,7 +110,7 @@ iptables -t nat -A PREROUTING -i vmbr0 -p tcp --dport 9443 -j DNAT --to-destinat
 ```
 
 Genauso TCP 443, UDP 443 und UDP 51820. Dauerhaft z. B. als `post-up`/`post-down` in
-`/etc/network/interfaces`. Außerdem lädt der Host die Kernelmodule (WireGuard, Drosselung) und setzt
+`/etc/network/interfaces`. Außerdem lädt der Host die Kernelmodule (WireGuard, BBR, Drosselung) und setzt
 größere UDP-Puffer für Hysteria2 – beides geht im unprivilegierten Container nicht.
 
 ## Docker (seit v0.37.0)
@@ -188,7 +194,7 @@ Wiederherstellungspunkt an (Art „Update“). Zurück geht es mit dem vorherige
   sowie Port 53, falls das Panel-DNS für Geräte ohne VPN genutzt wird – kein anderer Webserver auf 443.
 - Kernelmodul `wireguard` (in allen aktuellen Kerneln). Der Container lädt die Module selbst, wenn `/lib/modules`
   eingebunden ist; sonst auf dem Host:
-  `printf '%s\n' wireguard ifb act_connmark act_mirred sch_htb sch_ingress cls_fw cls_u32 cls_matchall > /etc/modules-load.d/vpn.conf`.
+  `printf '%s\n' wireguard tcp_bbr ifb act_connmark act_mirred sch_htb sch_ingress cls_fw cls_u32 cls_matchall > /etc/modules-load.d/vpn.conf`.
 - `privileged` und das Host-Netz sind nötig, weil das Panel Schnittstellen, Routen, Firewall (nftables/iptables)
   und Drosselung (tc) einrichtet – genau wie auf einem eigenen Server. Die Weiterleitung (`ip_forward`) und die
   größeren UDP-Puffer gelten damit für den ganzen Host. Die Firewall-Regeln des Panels stehen vor denen von Docker.
@@ -679,6 +685,17 @@ um – deshalb nach dem Update die Config neu laden.
   vermerkt den antwortenden Server je Anfrage; die Übersicht zeigt die Anteile je Zeitraum.
 - VLESS, Hysteria2 und Proxy nutzen den Panel-DNS (noch) nicht.
 
+- **Übersicht** (neu in v0.40.0): oben vier Kennzahlen mit kleinem Verlauf (Anfragen, gesperrt, Domains auf den
+  Blocklisten, Antwortzeit; anklicken öffnet Protokoll, Listen bzw. Einstellungen), darunter Verlauf und Aufteilung der
+  Antworten, aktivste Geräte, häufigste und am häufigsten gesperrte Domains (mit Sperren/Freigeben je Zeile), DNS-Server
+  und Filterprofile. Alles Weitere folgt darunter und lässt sich mit „Anpassen“ verschieben oder ausblenden.
+- **Filter pausieren:** setzt die Sperren aller Filterprofile für 5 Minuten bis 8 Stunden aus, danach schalten sie sich
+  von selbst wieder ein (auch nach einem Neustart). Eigene Antworten, SmartDNS und die DoH-Sperre gelten weiter.
+- **Unzuverlässige DNS-Server:** Antwortzeit und Ausfälle werden je Server und Weg (direkt bzw. je Ausgangsgruppe)
+  gemessen. Wer dreimal in Folge oder bei etwa jeder dritten Anfrage ausfällt, pausiert 15 Sekunden bis 2 Minuten und wird
+  solange nur als letzter gefragt. Nachgemessen wird mit Kopien echter Anfragen im Hintergrund. Bei „reihum“ setzen
+  außerdem deutlich langsamere Server aus.
+
 ## IP-Listen
 
 **Routing → IP-Listen**: Sperrlisten (diese Adressen nie) und Freigabelisten (nur diese Adressen), je Liste
@@ -739,8 +756,18 @@ Die Werte stammen aus denselben Daten, mit denen das Panel die Konfiguration erz
 
 **System → Updates** zeigt neue Versionen von Panel, Xray, Hysteria2 und den Debian-Paketen
 (Sicherheitsupdates und vom Panel genutzte Pakete hervorgehoben); die Übersicht hat dazu ein Fenster und
-„Braucht Aufmerksamkeit“ meldet Sicherheitsupdates. **Installiert wird nichts automatisch:** das Panel per Knopf
-(siehe „Version und Updates“), Xray und Hysteria2 mit `bash vpn-setup.sh`, Debian-Pakete mit `apt full-upgrade` im Container.
+„Braucht Aufmerksamkeit“ meldet Sicherheitsupdates. Eingespielt werden das Panel per Knopf (siehe „Version und
+Updates“), Xray und Hysteria2 mit `bash vpn-setup.sh`, Debian-Pakete automatisch oder mit `apt full-upgrade` im Container.
+
+**Automatisch einspielen** (seit v0.40.0): Aus, **Sicherheitsupdates** (Vorgabe) oder alle Debian-Updates, täglich ab einer
+wählbaren Stunde (Vorgabe 4 Uhr, bis zu 20 Minuten später). Das macht Debians `unattended-upgrades`; das Panel schreibt
+die Einstellung nach `/etc/apt/apt.conf.d/52vpnpanel` (sie ersetzt die Auswahl aus `50unattended-upgrades`) und zeigt den
+letzten Lauf an. Ergebnis und Fehler stehen im Ereignisprotokoll, Fehler kommen wie andere auch als Mail.
+Der Server startet nie von selbst neu, geänderte Konfigurationsdateien bleiben erhalten; Dienste wie nginx können beim
+Update kurz neu starten. Läuft ein Dienst danach noch mit einer alten Bibliothek, nennt die Seite ihn samt Befehl.
+Fehlt das Paket (Installation vor v0.40.0), installiert es der Knopf „Einrichten und einspielen“ oder `bash vpn-setup.sh`.
+Im Docker-Image gibt es das nicht, dort kommen Pakete mit dem nächsten Image.
+
 Geprüft wird alle 12 Stunden (Panel, Xray und Hysteria2 per GitHub, abschaltbar mit der Update-Prüfung unter
 System → Einstellungen → Allgemein); die Debian-Prüfung ist eine Simulation (`apt-get -s dist-upgrade`) und sieht, was
 in den Paketlisten steht. Die Listen aktualisiert Debian meist selbst; sonst „Paketlisten aktualisieren“ oder

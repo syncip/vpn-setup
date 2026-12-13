@@ -69,70 +69,168 @@ func exchangeOne(query []byte, srv string, mark uint32, tcp bool, timeout time.D
 	return nil
 }
 
-// exchange verteilt die Anfrage nach der eingestellten Strategie:
-//   - order: der Reihe nach (zweiter Server nur, wenn der erste nicht antwortet)
-//   - fastest: zuerst der Server mit der besten gemessenen Antwortzeit; jede 20. Anfrage geht an
-//     die anderen, damit deren Messung aktuell bleibt
-//   - roundrobin: reihum
-//   - parallel: an bis zu drei Server gleichzeitig, die erste Antwort gilt (am schnellsten, mehr Last)
-func (g *dnsGate) exchange(query []byte, servers []string, mark uint32, tcp bool) ([]byte, string) {
-	servers = g.skipDown(servers)
-	if len(servers) <= 1 {
-		return g.measure(query, servers, mark, tcp)
+// Auswahl der Server: Antwortzeiten und Ausfälle werden je Server UND Weg geführt (direkt bzw. über
+// eine Ausgangsgruppe) – sonst ließe ein lahmer Ausgang denselben Server auch direkt schlecht aussehen.
+// Fällt ein Server mehrmals hintereinander oder sehr oft aus, pausiert er und kommt nur noch als letzter
+// dran. Nachgemessen wird mit Kopien echter Anfragen im Hintergrund, darauf wartet kein Gerät.
+
+const (
+	dnsFailRow   = 3                // so viele Ausfälle in Folge (verschiedene Fragen) → Pause
+	dnsLossMax   = 0.3              // gleitender Anteil der Ausfälle, ab dem pausiert wird
+	dnsPauseMin  = 15 * time.Second // erste Pause, verdoppelt sich bis dnsPauseMax
+	dnsPauseMax  = 2 * time.Minute
+	dnsProbeEach = 20 // jede so vielte Anfrage misst nebenbei einen der gerade nicht gefragten Server
+)
+
+// srvKey: Schlüssel der Messwerte (Server, bei Ausgangsgruppen mit deren Markierung).
+func srvKey(srv string, mark uint32) string {
+	if mark == 0 {
+		return srv
 	}
+	if ap, err := netip.ParseAddrPort(srv); err == nil && ap.Addr().IsLoopback() {
+		return srv // Unbound der Gruppe: eigene Adresse je Gruppe
+	}
+	return fmt.Sprintf("%s|%d", srv, mark)
+}
+
+// splitKey: Gegenstück zu srvKey.
+func splitKey(key string) (string, uint32) {
+	srv, m, ok := strings.Cut(key, "|")
+	if !ok {
+		return key, 0
+	}
+	return srv, uint32(atoi(m, 0))
+}
+
+// plan legt die Reihenfolge der Server fest und nennt die, die nebenbei gemessen werden sollen:
+//   - order: der Reihe nach (zweiter Server nur, wenn der erste nicht antwortet)
+//   - fastest: zuerst der Server mit der besten gemessenen Antwortzeit
+//   - roundrobin: reihum, deutlich langsamere Server setzen aus
+//   - parallel: an bis zu drei Server gleichzeitig, die erste Antwort gilt (am schnellsten, mehr Last)
+//
+// Pausierte Server stehen immer hinten. down = alle pausieren.
+func (g *dnsGate) plan(servers []string, mark uint32, now time.Time) (order, probe []string, strategy string, down bool) {
 	g.mu.Lock()
-	strategy := g.strategy
+	defer g.mu.Unlock()
+	strategy = g.strategy
 	g.rr++
-	n := g.rr
-	order := append([]string(nil), servers...)
-	switch strategy {
-	case "roundrobin":
-		k := int(n) % len(order)
-		order = append(order[k:], order[:k]...)
-	case "fastest":
-		if n%20 == 0 {
-			k := int(n/20) % len(order)
-			order = append(order[k:], order[:k]...)
-		} else {
-			sort.SliceStable(order, func(i, j int) bool { return g.score(order[i]) < g.score(order[j]) })
+	n := int(g.rr)
+	var up, paused []string
+	for _, srv := range servers {
+		st := g.srv[srvKey(srv, mark)]
+		if st == nil || st.until.IsZero() || g.ubStateOf(srv) != nil { // Unbound hat eine eigene Prüfung
+			up = append(up, srv)
+			continue
+		}
+		paused = append(paused, srv)
+		if now.After(st.until) { // Pause vorbei: im Hintergrund nachsehen, bis dahin weiter hinten
+			st.until = now.Add(dnsPauseMin)
+			probe = append(probe, srv)
 		}
 	}
-	g.mu.Unlock()
-	if strategy != "parallel" {
+	score := func(srv string) float64 {
+		if st := g.srv[srvKey(srv, mark)]; st != nil {
+			return st.ms
+		}
+		return 0 // unbekannte Server zuerst ausprobieren
+	}
+	byScore := func(l []string) {
+		sort.SliceStable(l, func(i, j int) bool { return score(l[i]) < score(l[j]) })
+	}
+	var idle []string // gerade nicht gefragt
+	switch {
+	case len(up) < 2:
+	case strategy == "fastest":
+		byScore(up)
+		idle = up[1:]
+	case strategy == "parallel":
+		if len(up) > 3 {
+			byScore(up)
+			idle = up[3:]
+		}
+	case strategy == "roundrobin":
+		sorted := append([]string(nil), up...)
+		byScore(sorted)
+		best := score(sorted[0])
+		limit := max(best*4, best+80)
+		var fast, slow []string
+		for _, srv := range up {
+			if score(srv) <= limit {
+				fast = append(fast, srv)
+			} else {
+				slow = append(slow, srv)
+			}
+		}
+		k := n % len(fast)
+		up = append(append(append([]string(nil), fast[k:]...), fast[:k]...), slow...)
+		idle = slow
+	}
+	if len(idle) > 0 && n%dnsProbeEach == 0 {
+		probe = append(probe, idle[(n/dnsProbeEach)%len(idle)])
+	}
+	return append(append([]string(nil), up...), paused...), probe, strategy, len(up) == 0
+}
+
+// exchange verteilt die Anfrage nach der eingestellten Strategie (siehe plan).
+func (g *dnsGate) exchange(query []byte, servers []string, mark uint32, tcp bool) ([]byte, string) {
+	servers = g.skipDown(servers)
+	if len(servers) == 0 {
+		return nil, ""
+	}
+	order, probe, strategy, down := g.plan(servers, mark, time.Now())
+	for _, srv := range probe {
+		go g.measure(query, []string{srv}, mark, tcp)
+	}
+	if down && mark != 0 {
+		// Über diese Gruppe antwortet gerade keiner: nicht erst alle Wartezeiten absitzen, sonst gibt
+		// das Gerät auf, bevor der direkte Weg (handleWith) an der Reihe ist.
+		return nil, order[0]
+	}
+	if strategy != "parallel" || len(order) < 2 {
 		return g.measure(query, order, mark, tcp)
 	}
-	if len(order) > 3 {
-		order = order[:3]
+	// pausierte Server nicht gleichzeitig fragen, sondern nur, wenn die anderen nicht antworten
+	first, rest := order, []string(nil)
+	if n := min(3, g.activeCount(order, mark)); n > 0 && n < len(order) {
+		first, rest = order[:n], order[n:]
+	} else if len(order) > 3 {
+		first, rest = order[:3], order[3:]
 	}
 	type res struct {
 		b   []byte
 		srv string
 	}
-	ch := make(chan res, len(order))
-	for _, srv := range order {
+	ch := make(chan res, len(first))
+	for _, srv := range first {
 		go func(srv string) {
 			b, s := g.measure(query, []string{srv}, mark, tcp)
 			ch <- res{b, s}
 		}(srv)
 	}
 	last := ""
-	for range order {
-		if r := <-ch; r.b != nil {
+	for range first {
+		r := <-ch
+		if r.b != nil {
 			return r.b, r.srv
-		} else {
-			last = r.srv
 		}
+		last = r.srv
+	}
+	if len(rest) > 0 {
+		return g.measure(query, rest, mark, tcp)
 	}
 	return nil, last
 }
 
-// score: erwartete Antwortzeit (unbekannte Server zuerst ausprobieren, Ausfälle bestrafen).
-func (g *dnsGate) score(srv string) float64 {
-	s := g.srv[srv]
-	if s == nil {
-		return 0
+// activeCount: wie viele Server am Anfang der Reihenfolge nicht pausieren.
+func (g *dnsGate) activeCount(order []string, mark uint32) int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for i, srv := range order {
+		if st := g.srv[srvKey(srv, mark)]; st != nil && !st.until.IsZero() && g.ubStateOf(srv) == nil {
+			return i
+		}
 	}
-	return s.ms
+	return len(order)
 }
 
 // measure fragt der Reihe nach und merkt sich Antwortzeiten bzw. Ausfälle je Server.
@@ -146,24 +244,7 @@ func (g *dnsGate) measure(query []byte, servers []string, mark uint32, tcp bool)
 		if st := g.ubStateOf(srv); st != nil {
 			st.note(resp != nil)
 		}
-		g.mu.Lock()
-		if g.srv == nil {
-			g.srv = map[string]*srvStat{}
-		}
-		s := g.srv[srv]
-		if s == nil {
-			s = &srvStat{ms: ms}
-			g.srv[srv] = s
-		}
-		s.last = time.Now()
-		if resp != nil {
-			s.ok++
-			s.ms = s.ms*0.8 + ms*0.2
-		} else {
-			s.fail++
-			s.ms = s.ms*0.5 + float64(dnsTimeout.Milliseconds())*0.5
-		}
-		g.mu.Unlock()
+		g.noteServer(srvKey(srv, mark), query, resp != nil, ms, time.Now())
 		if resp != nil {
 			return resp, srv
 		}
@@ -171,13 +252,60 @@ func (g *dnsGate) measure(query []byte, servers []string, mark uint32, tcp bool)
 	return nil, last
 }
 
+// noteServer verbucht eine Antwort bzw. einen Ausfall und setzt oder beendet die Pause.
+func (g *dnsGate) noteServer(key string, query []byte, ok bool, ms float64, now time.Time) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.srv == nil {
+		g.srv = map[string]*srvStat{}
+	}
+	s := g.srv[key]
+	if s == nil {
+		s = &srvStat{ms: ms}
+		g.srv[key] = s
+	}
+	s.last = now
+	if ok {
+		s.ok++
+		s.ms = s.ms*0.8 + ms*0.2
+		s.loss *= 0.95
+		if !s.until.IsZero() { // zurück aus der Pause: nicht beim nächsten Ausfall gleich wieder
+			s.until, s.loss = time.Time{}, min(s.loss, dnsLossMax/2)
+		}
+		s.row = 0
+		if s.loss < 0.05 {
+			s.pause = 0
+		}
+		return
+	}
+	s.fail++
+	s.ms = s.ms*0.5 + float64(dnsTimeout.Milliseconds())*0.5
+	// Wiederholte Versuche derselben Frage zählen nur einmal: An manchen Namen scheitert jeder Server.
+	q := ""
+	if len(query) > 12 {
+		q = string(query[12:])
+	}
+	if q != "" && q == s.lastFail {
+		return
+	}
+	s.lastFail = q
+	s.row++
+	s.loss = s.loss*0.95 + 0.05
+	if s.row >= dnsFailRow || s.loss > dnsLossMax || s.pause > 0 && !s.until.IsZero() {
+		s.pause = min(max(s.pause*2, dnsPauseMin), dnsPauseMax)
+		s.until = now.Add(s.pause)
+	}
+}
+
 // DNSServerStat: gemessene Werte eines DNS-Servers im laufenden Betrieb (für die Oberfläche).
 type DNSServerStat struct {
 	Server string  `json:"server"`
+	Via    string  `json:"via,omitempty"` // Ausgangsgruppe, über die gefragt wurde ("" = direkt)
 	MS     float64 `json:"ms"`
 	OK     int     `json:"ok"`
 	Fail   int     `json:"fail"`
 	Last   int64   `json:"last"`
+	Paused bool    `json:"paused,omitempty"` // fällt zu oft aus, wird gerade nur als letzter gefragt
 }
 
 // DNSServerStats: Antwortzeiten der benutzten DNS-Server seit dem Start.
@@ -185,11 +313,28 @@ func (e *Engine) DNSServerStats() []DNSServerStat {
 	g := &e.dns
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	names := map[uint32]string{}
+	for _, gr := range g.groups {
+		names[gr.Mark] = gr.Name
+	}
 	out := []DNSServerStat{}
 	for k, s := range g.srv {
-		out = append(out, DNSServerStat{Server: k, MS: float64(int(s.ms*10)) / 10, OK: s.ok, Fail: s.fail, Last: s.last.Unix()})
+		srv, mark := splitKey(k)
+		via := ""
+		if mark != 0 {
+			if via = names[mark]; via == "" {
+				via = "gelöschte Gruppe"
+			}
+		}
+		out = append(out, DNSServerStat{Server: srv, Via: via, MS: float64(int(s.ms*10)) / 10, OK: s.ok, Fail: s.fail, Last: s.last.Unix(),
+			Paused: !s.until.IsZero() && g.ubStateOf(srv) == nil})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].MS < out[j].MS })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].MS != out[j].MS {
+			return out[i].MS < out[j].MS
+		}
+		return out[i].Server+out[i].Via < out[j].Server+out[j].Via
+	})
 	return out
 }
 
@@ -407,7 +552,9 @@ func (e *Engine) CheckDNS(peerID int64, name string) DNSCheck {
 	if s.filt != nil {
 		out.Prof = s.filt.Name
 	}
-	if act, detail, addrs := s.filt.verdict(name); act != "" {
+	if act, detail, addrs := s.filt.verdict(name); act == "blocked" && g.paused(time.Now()) {
+		out.Detail = "Filter gerade pausiert, sonst gesperrt: " + detail
+	} else if act != "" {
 		out.Action, out.Detail = act, detail
 		if act == "rewritten" {
 			var a []string
