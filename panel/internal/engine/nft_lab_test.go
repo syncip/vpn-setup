@@ -317,7 +317,7 @@ func TestNftLab(t *testing.T) {
 	expect("Liste", labT2, labOut)
 
 	// 2) Domain-Regel: erst nach der DNS-Anfrage (die umgeleitet wird) läuft das Ziel über die Gruppe
-	apply("Domain", &proto.Policy{Key: "c", Rules: []proto.RouteRule{{ID: 13, Domains: []string{"netflix.test"}, Group: 5}}}, nil)
+	apply("Domain", &proto.Policy{Key: "c", Rules: []proto.RouteRule{{ID: 13, Domains: []string{"netflix.test", "*.netflix.test"}, Group: 5}}}, nil)
 	expect("Domain vor DNS", labT2, labDev)
 	if got := dns("www.netflix.test."); got != "A="+labT2+" AAAA=0" {
 		t.Fatalf("DNS-Umleitung: %q", got)
@@ -338,12 +338,12 @@ func TestNftLab(t *testing.T) {
 		t.Errorf("DoH-Server nicht ausgeblendet: %q", got)
 	}
 	// Neuladen (andere Regel dazu) behält gelernte Adressen
-	apply("Domain + Netz", &proto.Policy{Key: "c2", Rules: []proto.RouteRule{{ID: 13, Domains: []string{"netflix.test"}, Group: 5},
+	apply("Domain + Netz", &proto.Policy{Key: "c2", Rules: []proto.RouteRule{{ID: 13, Domains: []string{"netflix.test", "*.netflix.test"}, Group: 5},
 		{ID: 14, Nets: []netip.Prefix{netip.MustParsePrefix("192.0.2.200/32")}, Group: 5}}}, nil)
 	expect("nach Neuladen", labT2, labOut)
 
 	// 3) Alles über die Gruppe, eine Domain als Ausnahme direkt
-	apply("Alles + Ausnahme", &proto.Policy{Key: "d", Rules: []proto.RouteRule{{ID: 15, Domains: []string{"netflix.test"}, Group: 0}, {ID: 16, All: true, Group: 5}}}, nil)
+	apply("Alles + Ausnahme", &proto.Policy{Key: "d", Rules: []proto.RouteRule{{ID: 15, Domains: []string{"netflix.test", "*.netflix.test"}, Group: 0}, {ID: 16, All: true, Group: 5}}}, nil)
 	expect("Alles", labT1, labOut)
 	expect("Ausnahme vor DNS", labT2, labOut)
 	dns("api.netflix.test.")
