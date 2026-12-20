@@ -171,7 +171,12 @@ func (m *Manager) syncPins(env *Env) {
 		}
 		if len(p.Exits) > 0 {
 			seen := map[int64]bool{}
+			var ovx []int64
 			for _, x := range m.ov[g.ID] {
+				ovx = append(ovx, x)
+			}
+			ovx = append(ovx, m.torOfGroupLocked(g)...) // Tor: Set für .onion-Adressen (onion.go)
+			for _, x := range ovx {
 				if xe := byID[x]; xe != nil && xe.Enabled && xe.Slot > 0 && !seen[x] {
 					seen[x] = true
 					p.Ov = append(p.Ov, pinOv{Exit: xe.Slot, Elems: m.ovElementsLocked(ovKey{g.ID, x})})

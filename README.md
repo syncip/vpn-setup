@@ -323,6 +323,14 @@ VPN-Verbindungen, deren WireGuard- oder OpenVPN-Konfiguration (z. B. vom VPN-Anb
   andere (IPv4 und IPv6); ohne diese Sperre startet der Dienst nicht. **Über Tor** kann nur TCP laufen:
   kein WireGuard, OpenVPN nur mit `proto tcp`. Hinweis: Unbound je Gruppe passt nicht zu Tor (DNSSEC
   und rekursive Auflösung über den DNSPort) – für Tor-Gruppen „DNS-Server“ statt Unbound wählen.
+  **.onion-Adressen:** Läuft ein Gerät per Ziel-Regel über einen Tor-Ausgang (z. B. *Alles über
+  Windscribe → Tor* oder nur Ziel `*.onion`), löst der Panel-DNS `.onion`-Namen über den DNSPort dieser
+  Tor-Instanz auf. Tor gibt dafür eine Schein-Adresse aus `198.18.0.0/15` zurück und setzt sie beim
+  Verbinden wieder in den Onion-Namen um. Das Panel bindet die Adresse fest an diese Instanz, auch bei
+  „Wechsel je Ziel“. Ohne Tor in der Regel antwortet der Panel-DNS mit NXDOMAIN und fragt keinen DNS-Server
+  (RFC 7686). Voraussetzung im Gerät: System-DNS statt eigenem DoH im Browser; Firefox blockiert `.onion`
+  von sich aus (`network.dns.blockDotOnion`). Gilt für Geräte, deren DNS über den Panel-DNS läuft
+  (WireGuard, OpenVPN); über VLESS, Hysteria2 und den eingebauten Proxy geht `.onion` (noch) nicht.
 - **Ping und Speedtest von Hand:** Knöpfe je Ausgang; ein Ausgang in Bereitschaft wird dafür kurz verbunden.
 - **Verkehr je Ausgang:** gezählt an der Schnittstelle `ex<ID>` (stündlich gespeichert), in der Tabelle
   24 Stunden / 30 Tage, darunter ein Diagramm über 24 h bis 90 Tage, gesamt oder je Ausgang.

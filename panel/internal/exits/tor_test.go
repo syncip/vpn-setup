@@ -54,6 +54,7 @@ func TestTorrc(t *testing.T) {
 		"DataDirectory /var/lib/vpn-tor/ex5\n", "ExitNodes {de}\n", "StrictNodes 1\n", "MaxCircuitDirtiness 600\n",
 		"ClientUseIPv6 0\n", "UseBridges 1\n", "ClientTransportPlugin obfs4 exec /usr/bin/lyrebird\n",
 		"Bridge obfs4 192.0.2.1:443 FP cert=x\n", "WarnUnsafeSocks 0\n",
+		"VirtualAddrNetworkIPv4 198.18.0.0/15\n", "AutomapHostsOnResolve 1\n", "AutomapHostsSuffixes .onion\n",
 	} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("fehlt %q:\n%s", want, s)

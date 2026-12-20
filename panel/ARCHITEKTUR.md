@@ -37,7 +37,7 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 - **Ausgänge:** `exits.go` (DB ↔ `exits`-Manager) · `exitlimits.go` · `blockcheck.go`, `blockpassive.go`, `blockprobe.go` (Block-Prüfung)
 - **Panel-DNS:** `dns.go` (Server, Anfragen) · `dns_cache.go` (Zwischenspeicher, Protokoll) · `dns_upstream.go` (Weiterreichen: `plan` wählt die Server, `noteServer` misst je Server und Weg und pausiert; Speedtest)
   · `dnsfilter.go` (Filterprofile, Blocklisten) · `dnslistedit.go` · `dnsauto.go` (Unbound/Auto-Wahl) · `dnslive.go` · `dnsrate.go`
-  · `dnsext.go` (Geräte ohne VPN) · `encdns.go` (DoH/DoT) · `encdns_acme.go` (Let's Encrypt, Cloudflare) · `geo.go`
+  · `dns_onion.go` (.onion nur über den DNSPort eines Tor-Ausgangs, sonst NXDOMAIN) · `dnsext.go` (Geräte ohne VPN) · `encdns.go` (DoH/DoT) · `encdns_acme.go` (Let's Encrypt, Cloudflare) · `geo.go`
   · `unbound.go` (Selbstprüfung) · `unbound_groups.go` (Unbound je Gruppe)
 - **SmartDNS:** `smartdns.go` (Profile, Zuordnung, nft) · `smartproxy.go` (SNI-Proxy für Geräte ohne VPN) · `smartstats.go` (Statistik, nft-Zähler)
 - **Betrieb:** `notify.go` (Mail) · `alarms.go` · `attention.go` („Braucht Aufmerksamkeit“) · `hoststats.go` · `portcheck.go`
@@ -63,7 +63,7 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 
 ### Weitere Pakete
 - `exits/` externe VPNs: `exits.go` (Manager, Modelle) · `parse.go` (Configs bereinigen) · `health.go` (Prüfung) · `rotate.go` · `standby.go`
-  · `cascade.go` · `pins.go` (weicher Wechsel) · `override.go` · `passive.go` · `blockcfg.go` · `tor.go` · `mark_*.go`
+  · `cascade.go` · `pins.go` (weicher Wechsel) · `override.go` · `passive.go` · `blockcfg.go` · `tor.go` · `onion.go` (.onion: Schein-Adressen 198.18.0.0/15 fest an ihre Tor-Instanz) · `mark_*.go`
 - `backup/` `backup.go` (Format, Einspielen beim Start) · `points.go` (Wiederherstellungspunkte)
 - `system/` Befehle/Dateien, `Dry` für den Testmodus · `geo/` Länder aus RIR-Listen · `tor2socks/` TUN → Tor · `webui/` eingebettete Oberfläche
 - Wurzel: `main.go` (`serve`, `version`, `update-apply`, `tun2socks`) · `cli.go`, `cli_backup.go` (Befehl `vpn`) · `demo.go` (Demo-Daten)

@@ -218,6 +218,9 @@ func torrc(e *Exit, plugins map[string]string) string {
 	fmt.Fprintf(&b, "DataDirectory %s/%s\nClientOnly 1\nAvoidDiskWrites 1\nLog notice stdout\nSafeLogging 1\n", torStateDir, n)
 	// tun2socks gibt Tor nur IP-Adressen (DNS läuft getrennt über den DNSPort) – sonst eine Warnung je Verbindung
 	b.WriteString("WarnUnsafeSocks 0\n")
+	// .onion: Tor vergibt beim Auflösen eine Schein-Adresse und setzt sie bei der Verbindung wieder in
+	// den Namen um (siehe onion.go)
+	fmt.Fprintf(&b, "VirtualAddrNetworkIPv4 %s\nAutomapHostsOnResolve 1\nAutomapHostsSuffixes .onion\n", OnionNet)
 	// nur IPv4 (der Kill-Switch der Kaskade gilt für beide, der Weg über den Vorgänger nur für IPv4)
 	b.WriteString("ClientUseIPv4 1\nClientUseIPv6 0\nClientPreferIPv6ORPort 0\n")
 	fmt.Fprintf(&b, "MaxCircuitDirtiness %d\n", c.CircuitMin*60)

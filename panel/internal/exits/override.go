@@ -33,6 +33,7 @@ func (m *Manager) SetOverrides(env *Env, ov map[int64]map[string]int64) {
 		for _, x := range ov[k.group] {
 			keep = keep || x == k.exit
 		}
+		keep = keep || m.torInGroupLocked(k.group, k.exit) // .onion-Adressen (onion.go)
 		if !keep {
 			delete(m.ovIPs, k)
 		}
@@ -90,11 +91,16 @@ func (m *Manager) LearnOverride(env *Env, gid int64, name string, addrs []netip.
 	name = strings.ToLower(strings.TrimSuffix(name, "."))
 	m.mu.Lock()
 	x, _ := m.overrideLocked(gid, name)
-	if x == 0 {
-		m.mu.Unlock()
-		return
+	m.mu.Unlock()
+	if x != 0 {
+		m.learnIPs(env, ovKey{gid, x}, addrs)
 	}
-	k := ovKey{gid, x}
+}
+
+// learnIPs: Adressen in das Set ov<Gruppe>_<Ausgang> eintragen bzw. verlängern.
+func (m *Manager) learnIPs(env *Env, k ovKey, addrs []netip.Addr) {
+	gid, x := k.group, k.exit
+	m.mu.Lock()
 	if m.ovIPs[k] == nil {
 		m.ovIPs[k] = map[netip.Addr]time.Time{}
 	}

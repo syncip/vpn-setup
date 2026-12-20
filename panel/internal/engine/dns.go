@@ -776,6 +776,17 @@ func (g *dnsGate) handleWith(e *Engine, src netip.Addr, s *srcPolicy, query []by
 	} else if ag, ok := s.pol.AllGroup(); ok {
 		group = ag
 	}
+	if name == "onion" || strings.HasSuffix(name, ".onion") {
+		resp, action, detail := g.onion(e, hdr, q, query, group)
+		if action == "ok" && matched {
+			addrs := answerAddrs(resp)
+			g.note(rule.ID, "")
+			if len(addrs) > 0 {
+				g.learn(e, rule.ID, addrs) // „Nur bestimmte Ziele“ mit *.onion
+			}
+		}
+		return done(resp, action, detail, group)
+	}
 	g.mu.Lock()
 	servers, mark := g.upstream, uint32(0)
 	if gr, ok := g.groups[group]; group != 0 && ok && gr.Enabled && len(gr.DNS) > 0 {
