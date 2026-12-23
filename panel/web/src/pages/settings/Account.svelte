@@ -1,13 +1,12 @@
 <script>
-  import Icon from '../components/Icon.svelte';
-  import Board from '../components/Board.svelte';
-  import PageHead from '../components/PageHead.svelte';
-  import QR from '../components/QR.svelte';
-  import Info from '../components/Info.svelte';
-  import { get, post, put, del, run } from '../lib/api.js';
-  import { date, ago } from '../lib/format.js';
-  import { session } from '../lib/state.svelte.js';
-  import { confirmDialog } from '../components/Confirm.svelte';
+  import Icon from '../../components/Icon.svelte';
+  import Board from '../../components/Board.svelte';
+  import QR from '../../components/QR.svelte';
+  import Info from '../../components/Info.svelte';
+  import { get, post, put, del, run } from '../../lib/api.js';
+  import { date, ago } from '../../lib/format.js';
+  import { session } from '../../lib/state.svelte.js';
+  import { confirmDialog } from '../../components/Confirm.svelte';
 
   // ---------- Profil ----------
   let prof = $state({ username: session.user.username, email: session.user.email || '', notify: !!session.user.notify, current: '' });
@@ -84,15 +83,13 @@
   loadLogins();
 </script>
 
-<PageHead title="Mein Konto" subtitle="Name, E-Mail, Passwort, Zwei-Faktor-Anmeldung und Anmeldungen" />
-
 {#snippet w_profile()}
-  <div class="card">
-    <div class="card-head"><h3><Icon name="user" size={16} /> Profil</h3><span class="muted small">seit {date(session.user.created)}</span></div>
+  <div class="card" data-setting="acc_profile">
+    <div class="card-head"><h3>Profil</h3><span class="muted small">seit {date(session.user.created)}</span></div>
     <div class="card-pad stack">
       <div class="field"><label for="p-u">Benutzername</label><input id="p-u" class="input" bind:value={prof.username} autocomplete="username" maxlength="32" /></div>
       <div class="field">
-        <label for="p-e">E-Mail-Adresse <Info title="E-Mail" text="Für Benachrichtigungen bei Ausfällen. Den Mailserver stellst du unter Einstellungen → Benachrichtigungen ein." /></label>
+        <label for="p-e">E-Mail-Adresse <Info title="E-Mail" text="Für Benachrichtigungen bei Ausfällen. Den Mailserver stellst du unter Einstellungen → E-Mail ein." /></label>
         <input id="p-e" class="input" type="email" bind:value={prof.email} autocomplete="email" placeholder="name@example.org" />
       </div>
       <label class="switch"><input type="checkbox" bind:checked={prof.notify} disabled={!prof.email.trim()} /><span class="track"></span> Benachrichtigungen an diese Adresse schicken</label>
@@ -104,19 +101,19 @@
   </div>
 {/snippet}
 {#snippet w_password()}
-  <div class="card">
-    <div class="card-head"><h3><Icon name="key" size={16} /> Passwort ändern</h3></div>
+  <div class="card" data-setting="acc_password">
+    <div class="card-head"><h3>Passwort ändern</h3></div>
     <div class="card-pad stack">
       <div class="field"><label for="pw1">Aktuelles Passwort</label><input id="pw1" type="password" class="input" bind:value={pw.current} autocomplete="current-password" /></div>
       <div class="field"><label for="pw2">Neues Passwort</label><input id="pw2" type="password" class="input" bind:value={pw.new} autocomplete="new-password" placeholder="mindestens 10 Zeichen" /></div>
       <div class="field"><label for="pw3">Wiederholen</label><input id="pw3" type="password" class="input" bind:value={pw.again} autocomplete="new-password" /></div>
-      <div><button class="btn primary" onclick={changePw} disabled={!pw.current || !pw.new}>Ändern</button></div>
+      <div><button class="btn primary" onclick={changePw} disabled={!pw.current || !pw.new}>Passwort ändern</button></div>
     </div>
   </div>
 {/snippet}
 {#snippet w_totp()}
-  <div class="card">
-    <div class="card-head"><h3><Icon name="shield" size={16} /> Zwei-Faktor-Anmeldung</h3>{#if session.user.totp_enabled}<span class="badge ok">aktiv</span>{:else}<span class="badge warn">aus</span>{/if}</div>
+  <div class="card" data-setting="acc_totp">
+    <div class="card-head"><h3>Zwei-Faktor-Anmeldung</h3>{#if session.user.totp_enabled}<span class="badge ok">an</span>{:else}<span class="badge warn">aus</span>{/if}</div>
     <div class="card-pad stack">
       {#if session.user.totp_enabled}
         <p class="muted small" style="margin:0">Bei jeder Anmeldung wird ein Code aus deiner Authenticator-App abgefragt.</p>
@@ -140,8 +137,8 @@
   </div>
 {/snippet}
 {#snippet w_sessions()}
-  <div class="card">
-    <div class="card-head"><h3><Icon name="eye" size={16} /> Angemeldete Sitzungen</h3><button class="btn sm" onclick={logoutOthers} disabled={sessions.length < 2}>Alle anderen abmelden</button></div>
+  <div class="card" data-setting="acc_sessions">
+    <div class="card-head"><h3>Angemeldete Sitzungen</h3><button class="btn sm" onclick={logoutOthers} disabled={sessions.length < 2}>Alle anderen abmelden</button></div>
     <div class="table-wrap">
       <table class="table">
         <thead><tr><th>Gerät</th><th>IP</th><th>Zuletzt aktiv</th></tr></thead>
@@ -161,7 +158,7 @@
 {#snippet w_logins()}
   <div class="card">
     <div class="card-head">
-      <h3><Icon name="list" size={16} /> Anmeldungen am Panel <Info title="Anmeldungen" text="Alle Anmeldeversuche am Panel, auch mit unbekanntem Benutzernamen. Nach 8 Fehlversuchen in 15 Minuten wird eine Adresse bzw. ein Name für 15 Minuten gesperrt. Aufbewahrt werden 90 Tage." /></h3>
+      <h3>Anmeldungen am Panel <Info title="Anmeldungen" text="Alle Anmeldeversuche am Panel, auch mit unbekanntem Benutzernamen. Nach zu vielen Fehlversuchen wird die Adresse gesperrt (Einstellungen → Sicherheit → Login-Sperre), nie der Name. Aufbewahrt werden 90 Tage." /></h3>
       <div class="row">
         <label class="switch small"><input type="checkbox" bind:checked={onlyFailed} /><span class="track"></span> nur fehlgeschlagene</label>
         <button class="btn sm icon ghost" title="Aktualisieren" onclick={loadLogins}><Icon name="refresh" size={15} /></button>

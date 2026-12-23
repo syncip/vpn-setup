@@ -151,7 +151,7 @@
               {/if}
             </tr>
           {:else}
-            <tr><td colspan="3" class="empty small">{loading ? 'Lädt …' : q ? `Nichts gefunden für „${q}“` : 'Keine Einträge'}</td></tr>
+            <tr><td colspan="3" class="empty small">{loading ? 'Lade …' : q ? `Nichts gefunden für „${q}“` : 'Keine Einträge'}</td></tr>
           {/each}
         </tbody>
       </table>

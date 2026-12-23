@@ -320,7 +320,7 @@ func (e *Engine) sendMail(to []string, subject, body string) (reply string, err 
 	if host == "" {
 		host = "VPN-Panel"
 	}
-	return smtpSend(e.smtpConfig(), to, "[VPN-Panel "+host+"] "+subject, body+"\n\n– VPN-Panel auf "+host+"\nBenachrichtigungen ändern: Einstellungen → Benachrichtigungen bzw. Mein Konto.")
+	return smtpSend(e.smtpConfig(), to, "[VPN-Panel "+host+"] "+subject, body+"\n\n– VPN-Panel auf "+host+"\nBenachrichtigungen ändern: Einstellungen → E-Mail bzw. Mein Konto.")
 }
 
 // SentMails: im Testmodus verschickte Mails (für Tests und die Vorschau).

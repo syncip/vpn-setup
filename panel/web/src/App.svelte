@@ -1,4 +1,5 @@
 <script>
+  import { tick } from 'svelte';
   import Icon from './components/Icon.svelte';
   import Confirm from './components/Confirm.svelte';
   import Login from './pages/Login.svelte';
@@ -10,14 +11,15 @@
   import Servers from './pages/Servers.svelte';
   import Plans from './pages/Plans.svelte';
   import Settings from './pages/Settings.svelte';
-  import Account from './pages/Account.svelte';
   import Effective from './pages/Effective.svelte';
   import Proxy from './pages/Proxy.svelte';
   import IPLists from './pages/IPLists.svelte';
   import DNS from './pages/DNS.svelte';
+  import Backup from './pages/Backup.svelte';
   import Health from './pages/Health.svelte';
   import Stats from './pages/Stats.svelte';
   import { session, meta, toasts, route, go, moved, status } from './lib/state.svelte.js';
+  import { NAV, current } from './lib/nav.js';
   import { get, post } from './lib/api.js';
   import { bytes, speed } from './lib/format.js';
 
@@ -54,88 +56,6 @@
   $effect(() => {
     if (session.user && !meta.protocols.length) get('/meta').then((m) => Object.assign(meta, m));
   });
-
-  // Menü: 7 Bereiche, Unterpunkte klappen beim aktiven Bereich auf.
-  // keys: Schlüssel der Hinweise („Braucht Aufmerksamkeit“), die einen Punkt am Bereich zeigen.
-  const NAV = [
-    { path: '/', label: 'Übersicht', icon: 'home', count: true },
-    {
-      path: '/users',
-      label: 'Nutzer',
-      icon: 'users',
-      subs: [
-        ['/users', 'Alle Nutzer'],
-        ['/users/plans', 'Tarife & Limits'],
-      ],
-    },
-    {
-      path: '/servers',
-      label: 'Server',
-      icon: 'server',
-      subs: [
-        ['/servers', 'Alle Server'],
-        ['/servers/wg', 'WireGuard-Netz'],
-        ['/servers/access', 'Zugriff'],
-      ],
-    },
-    {
-      path: '/routing',
-      label: 'Routing',
-      icon: 'route',
-      keys: ['exit:', 'exitlimit:', 'group:', 'grouplimit:'],
-      subs: [
-        ['/routing', 'Übersicht'],
-        ['/routing/map', 'Karte', ['/routing/live']],
-        ['/routing/exits', 'Ausgänge'],
-        ['/routing/groups', 'Gruppen'],
-        ['/routing/rules', 'Ziel-Regeln'],
-        ['/routing/iplists', 'IP-Listen'],
-        ['/routing/proxy', 'Proxy-Server'],
-      ],
-    },
-    {
-      path: '/dns',
-      label: 'DNS',
-      icon: 'globe',
-      keys: ['unbound', 'cert:'],
-      subs: [
-        ['/dns', 'Übersicht'],
-        ['/dns/log', 'Protokoll'],
-        ['/dns/profiles', 'Filterprofile'],
-        ['/dns/lists', 'Blocklisten'],
-        ['/dns/smart', 'SmartDNS'],
-        ['/dns/external', 'Ohne VPN'],
-        ['/dns/settings', 'Einstellungen'],
-      ],
-    },
-    {
-      path: '/stats',
-      label: 'Statistik',
-      icon: 'stats',
-      subs: [
-        ['/stats', 'Verkehr'],
-        ['/stats/live', 'Live'],
-        ['/stats/servers', 'Server'],
-        ['/stats/exits', 'Ausgänge'],
-        ['/stats/dns', 'DNS'],
-        ['/stats/smart', 'SmartDNS'],
-      ],
-    },
-    {
-      path: '/system',
-      label: 'System',
-      icon: 'settings',
-      keys: ['err:', 'port:', 'disk', 'mem', 'server_host', 'pkg:', 'alarm:'],
-      subs: [
-        ['/system', 'Zustand'],
-        ['/system/effective', 'Was gilt?'],
-        ['/system/updates', 'Updates'],
-        ['/system/events', 'Ereignisse'],
-        ['/system/settings', 'Einstellungen'],
-        ['/system/account', 'Mein Konto'],
-      ],
-    },
-  ];
 
   // Zustand alle 5 s (nur sichtbar und angemeldet)
   async function pollStatus() {
@@ -176,20 +96,16 @@
 
   const parts = $derived(route.path.split('/').filter(Boolean));
   const section = $derived('/' + (parts[0] || ''));
-  const cur = $derived(NAV.find((n) => n.path === section));
-  // aktiver Unterpunkt: genauester Treffer (z. B. /servers/wg/3/matrix → WireGuard-Netz)
-  const under = (path, p) => path === p || path.startsWith(p + '/');
-  const curSub = $derived.by(() => {
-    let best = null;
-    for (const s of cur?.subs || []) {
-      const hit = [s[0], ...(s[2] || [])].some((p) => under(route.path, p));
-      if (hit && (!best || s[0].length > best[0].length)) best = s;
-    }
-    return best;
-  });
-  const pageLabel = $derived(cur ? (curSub && curSub[0] !== cur.path ? `${cur.label} · ${curSub[1]}` : cur.label) : 'VPN-Panel');
+  const here = $derived(current(route.path));
   $effect(() => {
-    document.title = cur ? `${curSub && curSub[0] !== cur.path ? curSub[1] : cur.label} – VPN-Panel` : 'VPN-Panel';
+    document.title = !here.area ? 'VPN-Panel' : here.sub && here.sub[0] !== here.area.path ? `${here.title} · ${here.area.label} – VPN-Panel` : `${here.area.label} – VPN-Panel`;
+  });
+
+  // bei niedrigen Fenstern den gewählten Menüpunkt sichtbar halten
+  let menu = $state();
+  $effect(() => {
+    here.sub;
+    tick().then(() => menu?.querySelector('.subs a.active')?.scrollIntoView({ block: 'nearest' }));
   });
 
   async function logout() {
@@ -233,7 +149,7 @@
         <div class="brand-text">
           <div class="strong">VPN-Panel</div>
           <div class="tiny muted ellipsis">
-            {meta.server_host} · v{meta.version}
+            {meta.server_host ? `${meta.server_host} · ` : ''}v{meta.version}
             {#if meta.update?.available}<a class="upd" href={meta.update.url} target="_blank" rel="noopener noreferrer" title="Neue Version {meta.update.latest}">Update</a>{/if}
           </div>
         </div>
@@ -242,11 +158,11 @@
 
       <div class="side-scroll">
         <button class="sbtn" onclick={() => (search.open = true)} title="Schnellsuche (Strg+K)"><Icon name="search" size={15} /><span class="grow lbl">Suchen …</span><kbd class="lbl">Strg K</kbd></button>
-        <nav>
+        <nav bind:this={menu}>
           {#each NAV as n}
             {@const tone = navTone(n)}
             {@const on = n.path === section}
-            <div class="sec" class:on>
+            <div class="sec" class:on class:gap={n.gap}>
               <a href="#{n.subs ? n.subs[0][0] : n.path}" class="top" class:active={on} title={mini ? n.label : ''}>
                 <Icon name={n.icon} size={17} />
                 <span class="grow lbl">{n.label}</span>
@@ -258,7 +174,7 @@
                 <div class="subs" class:fly={mini}>
                   {#if mini}<div class="fly-title">{n.label}</div>{/if}
                   {#each n.subs as s}
-                    <a href="#{s[0]}" class:active={on && curSub?.[0] === s[0]}>{s[1]}</a>
+                    <a href="#{s[0]}" class:active={on && here.sub?.[0] === s[0]}>{s[1]}</a>
                   {/each}
                 </div>
               {/if}
@@ -284,7 +200,7 @@
       <div class="side-foot">
         {#if meta.dry_run}<div class="badge warn dry lbl">Testmodus – keine Systemänderungen</div>{/if}
         <div class="me">
-          <a class="me-link grow" href="#/system/account" title="Mein Konto">
+          <a class="me-link grow" href="#/settings/account" title="Mein Konto">
             <span class="avatar">{session.user.username.slice(0, 1).toUpperCase()}</span>
             <span class="ellipsis lbl">{session.user.username}</span>
           </a>
@@ -300,11 +216,13 @@
       <!-- Handy: Kopfzeile mit Menü, Seitenname und Warnungen -->
       <div class="topbar">
         <button class="btn icon ghost" onclick={() => (navOpen = true)} aria-label="Menü"><Icon name="menu" /></button>
-        <span class="strong grow ellipsis">{pageLabel}</span>
+        <span class="strong grow ellipsis">{here.area?.label || 'VPN-Panel'}</span>
         {#if issues.length}<a class="nav-count" class:bad={issues.some((a) => a.level === 'error')} href="#/" title="Braucht Aufmerksamkeit">{issues.length}</a>{/if}
         <button class="btn icon ghost" onclick={() => (search.open = true)} aria-label="Suchen"><Icon name="search" size={18} /></button>
       </div>
-      {#if section === '/'}
+      {#if moved(route.path)}
+        <div class="boot"></div>
+      {:else if section === '/'}
         <Overview />
       {:else if section === '/users' && parts[1] === 'plans'}
         <Plans />
@@ -328,16 +246,14 @@
         <DNS tab={parts[1] || 'overview'} />
       {:else if section === '/stats'}
         <Stats tab={parts[1] || 'traffic'} id={Number(parts[2]) || 0} />
-      {:else if section === '/system' && parts[1] === 'settings'}
-        <Settings tab={parts[2] || 'general'} />
+      {:else if section === '/settings'}
+        <Settings tab={parts[1] || 'all'} />
       {:else if section === '/system' && parts[1] === 'effective'}
         <Effective kind={parts[2] || ''} id={Number(parts[3]) || 0} />
-      {:else if section === '/system' && parts[1] === 'account'}
-        <Account />
+      {:else if section === '/system' && parts[1] === 'backup'}
+        <Backup />
       {:else if section === '/system'}
         <Health tab={parts[1] || 'overview'} />
-      {:else if moved(route.path)}
-        <div class="boot"></div>
       {:else}
         <div class="empty"><h3>Seite nicht gefunden</h3><button class="btn" onclick={() => go('/')}>Zur Übersicht</button></div>
       {/if}
@@ -489,6 +405,11 @@
   }
   .sec {
     position: relative;
+  }
+  .sec.gap {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
   }
   nav a {
     display: flex;

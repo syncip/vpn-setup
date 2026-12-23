@@ -2,7 +2,7 @@
   // Statistik: alle Grafiken an einem Ort – Verkehr (Verlauf), Live (Tempo und Geräte), Ausgänge, DNS, SmartDNS.
   // Jede Seite ist anpassbar (Fenster verschieben, Breite, ausblenden, hinzufügen); jede Grafik merkt sich
   // Zeitraum, Darstellung, Einheit, Höhe und ausgeblendete Reihen.
-  import Icon from '../components/Icon.svelte';
+  import Loading from '../components/Loading.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Board from '../components/Board.svelte';
   import TrafficChart from '../components/TrafficChart.svelte';
@@ -34,7 +34,6 @@
   $effect(() => {
     if (!TABS.some((t) => t[0] === tab)) go('/stats', true);
   });
-  const label = $derived(TABS.find((t) => t[0] === tab)?.[1] || 'Verkehr');
 
   let ov = $state(null);
   let ex = $state(null);
@@ -99,18 +98,12 @@
   const lv = liveFeed(0, () => tab === 'live');
 </script>
 
-<PageHead title={tab === 'traffic' ? 'Statistik' : `Statistik · ${label}`} subtitle="Grafiken mit Zeitraum, Zoom (ziehen oder Strg+Mausrad), ausblendbaren Reihen und Export">
+<PageHead subtitle="Grafiken mit Zeitraum, Zoom (ziehen oder Strg+Mausrad), ausblendbaren Reihen und Export">
   {#snippet help()}
     <p><b>Bedienung aller Grafiken:</b> Zeitraum oben wählen · in der Grafik ziehen = hineinzoomen, Umschalt+Ziehen = verschieben, Strg+Mausrad = zoomen, Doppelklick = zurück · Legende anklicken = Reihe aus- oder einblenden · „…“ = Darstellung (Linie, Fläche, Balken), Einheit (bit/s oder Byte/s), Höhe, CSV-Export.</p>
     <p>Alle Einstellungen werden für dein Konto gespeichert. „Anpassen“ ordnet die Fenster dieser Seite.</p>
   {/snippet}
 </PageHead>
-
-<div class="tabs pagetabs">
-  {#each TABS as [id, l, icon]}
-    <button class:active={tab === id} onclick={() => go(id === 'traffic' ? '/stats' : `/stats/${id}`)}><Icon name={icon} size={14} /> {l}</button>
-  {/each}
-</div>
 
 {#if tab === 'traffic'}
   {#snippet kpiTot(k, l)}
@@ -140,7 +133,7 @@
             </div>
           </a>
         {:else}
-          <div class="empty small">{ov ? 'Noch kein Verkehr' : 'Lädt …'}</div>
+          <div class="empty small">{ov ? 'Noch kein Verkehr' : 'Lade …'}</div>
         {/each}
       </div>
     </div>
@@ -212,7 +205,7 @@
       ]}
     />
   {:else}
-    <div class="card card-pad muted small">Lädt …</div>
+    <Loading />
   {/if}
 {:else if tab === 'exits'}
   {#if ex}
@@ -240,7 +233,7 @@
       ]}
     />
   {:else}
-    <div class="card card-pad muted small">Lädt …</div>
+    <Loading />
   {/if}
 {:else if tab === 'dns'}
   {#snippet w_dns()}<DNSLive />{/snippet}

@@ -1,8 +1,8 @@
 <script>
   // Statistik → SmartDNS: was gerade über SmartDNS läuft (live alle 5 Sekunden) – Tempo, Summen,
   // letzte Verbindungen über den Proxy und die Detailstatistik je Profil.
+  import Loading from './Loading.svelte';
   import { untrack } from 'svelte';
-  import Icon from './Icon.svelte';
   import Info from './Info.svelte';
   import SmartStats from './SmartStats.svelte';
   import { get } from '../lib/api.js';
@@ -78,7 +78,7 @@
 </script>
 
 {#if !stats}
-  <div class="card card-pad muted small">Lädt …</div>
+  <Loading />
 {:else if !stats.length}
   <div class="card empty">
     <h3>Noch kein SmartDNS-Profil</h3>
@@ -112,7 +112,7 @@
 
   <div class="card" style="margin-top:14px">
     <div class="card-head">
-      <h3><Icon name="activity" size={15} /> Tempo über SmartDNS</h3>
+      <h3>Tempo über SmartDNS</h3>
       <span class="muted small">live, alle {EVERY} Sekunden{at ? ` · Stand ${new Date(at).toLocaleTimeString('de-DE')}` : ''}</span>
     </div>
     <div class="card-pad">
@@ -138,7 +138,7 @@
 
   <div class="card" style="margin-top:14px">
     <div class="card-head">
-      <h3><Icon name="laptop" size={15} /> Zuletzt über den Proxy</h3>
+      <h3>Zuletzt über den Proxy</h3>
       <span class="muted small">Geräte ohne VPN, seit dem Start des Dienstes</span>
     </div>
     <div class="card-pad stack" style="gap:6px">
@@ -157,7 +157,7 @@
 
   <div class="card" style="margin-top:14px">
     <div class="card-head">
-      <h3><Icon name="globe" size={15} /> Je Profil</h3>
+      <h3>Je Profil</h3>
       <a class="small" href="#/dns/smart">Profile bearbeiten</a>
     </div>
     <div class="card-pad">

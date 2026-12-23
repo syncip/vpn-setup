@@ -78,7 +78,7 @@
   }
 </script>
 
-<Modal bind:open title={isNew ? 'Zugang hinzufügen' : `${peer?.name} bearbeiten`} subtitle={server ? `${server.name} · ${proto?.label || ''}` : ''} width={640}>
+<Modal bind:open title={isNew ? 'Zugang anlegen' : `${peer?.name} bearbeiten`} subtitle={server ? `${server.name} · ${proto?.label || ''}` : ''} width={640}>
   <div class="stack">
     {#if isNew}
       {#if !userId}

@@ -332,7 +332,7 @@ func (c *effCtx) routingRows(p *proto.Policy) []effRow {
 func (c *effCtx) dnsRows(prof *engine.EffProfile, smart []engine.EffSmart, defaultScope string) []effRow {
 	var rows []effRow
 	if !c.g.PanelDNS {
-		rows = append(rows, effRow{Label: "Panel-DNS", Value: "aus", Sub: "Geräte nutzen ihren eigenen DNS – Filter und SmartDNS wirken nicht", Tone: "warn", Link: "#/dns/settings"})
+		rows = append(rows, effRow{Label: "Panel-DNS", Value: "aus", Sub: "Geräte nutzen ihren eigenen DNS – Filter und SmartDNS wirken nicht", Tone: "warn", Link: "#/settings/dns"})
 	}
 	if prof == nil {
 		rows = append(rows, effRow{Label: "Filterprofil", Value: "keins", Sub: "nichts wird gesperrt", Tone: "muted", Link: "#/dns/profiles"})
@@ -434,9 +434,9 @@ func (c *effCtx) accessRows(pb *proto.PeerBundle) []effRow {
 		if allow > 0 {
 			sub += fmt.Sprintf(" (außer %s)", plural(allow, "Ausnahme", "Ausnahmen"))
 		}
-		rows = append(rows, effRow{Label: "Private Netze", Value: "gesperrt", Sub: sub, From: "Einstellungen", Link: "#/system/settings"})
+		rows = append(rows, effRow{Label: "Private Netze", Value: "gesperrt", Sub: sub, From: "Einstellungen", Link: "#/settings/security"})
 	} else {
-		rows = append(rows, effRow{Label: "Private Netze", Value: "erreichbar", Sub: "Sperre privater Netze ist aus", From: "Einstellungen", Link: "#/system/settings", Tone: "muted"})
+		rows = append(rows, effRow{Label: "Private Netze", Value: "erreichbar", Sub: "Sperre privater Netze ist aus", From: "Einstellungen", Link: "#/settings/security", Tone: "muted"})
 	}
 	if c.g.Net != nil {
 		for _, t := range c.g.Net.For(pb.Peer.ID) {

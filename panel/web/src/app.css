@@ -24,10 +24,6 @@
   --shadow-lg: 0 12px 40px rgba(20, 30, 60, 0.18);
   --radius: 10px;
   --radius-sm: 8px;
-  --sidebar: #141a2b;
-  --sidebar-text: #aeb6c9;
-  --sidebar-active: #ffffff;
-  --sidebar-hover: #1d2539;
   --mono: ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace;
   /* Schriftskala – alle Größen im Panel kommen von hier */
   --fs-xs: 11px;
@@ -43,10 +39,7 @@
   --pad-x: 16px;
   --head-y: 10px;
   --cell-y: 9px;
-  /* Seitenleiste (immer dunkel) */
-  --side-accent: #6f88ff;
-  --side-warn: #f0a33a;
-  --side-bad: #f06a6a;
+  /* Logo */
   --brand-1: #5b77ff;
   --brand-2: #3b54d4;
   color-scheme: light;
@@ -77,8 +70,6 @@
     --down: #6f88ff;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.5);
-    --sidebar: #0b0e15;
-    --sidebar-hover: #151a26;
     color-scheme: dark;
   }
 }
@@ -107,8 +98,6 @@
   --down: #6f88ff;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.5);
-  --sidebar: #0b0e15;
-  --sidebar-hover: #151a26;
   color-scheme: dark;
 }
 
@@ -368,6 +357,15 @@ pre,
   font-weight: 600;
   color: var(--text-2);
 }
+/* Umschalter in Formularen nicht auf volle Breite ziehen */
+.field > .segmented {
+  align-self: flex-start;
+}
+/* „i“ neben der Beschriftung darf die Zeile nicht höher machen, sonst stehen Nachbarfelder versetzt */
+.field > label .info-btn,
+.label .info-btn {
+  margin-block: -4px;
+}
 .help {
   font-size: var(--fs-sm);
   color: var(--muted);
@@ -391,6 +389,10 @@ textarea.input {
   min-height: 70px;
   padding: 8px 11px;
   resize: vertical;
+}
+.input:disabled {
+  background: var(--panel-2);
+  color: var(--muted);
 }
 .input:focus {
   border-color: var(--accent);
@@ -474,6 +476,8 @@ select.input.sm {
 
 .segmented {
   display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   padding: 3px;
   background: var(--panel-2);
   border: 1px solid var(--border);
@@ -656,6 +660,9 @@ table.table {
   color: var(--text);
   margin-bottom: 4px;
 }
+.empty p {
+  margin: 0 0 14px;
+}
 
 .notice {
   display: flex;
@@ -708,7 +715,8 @@ pre.code {
   overflow-y: hidden;
   scrollbar-width: none;
 }
-.tabs button {
+.tabs button,
+.tabs a {
   border: none;
   background: none;
   font: inherit;
@@ -723,7 +731,8 @@ pre.code {
   align-items: center;
   gap: 6px;
 }
-.tabs button:hover {
+.tabs button:hover,
+.tabs a:hover {
   color: var(--text);
 }
 /* Trenner in einer Tab-Leiste (z. B. Ansichten | einzelne Server) */
@@ -742,7 +751,8 @@ pre.code {
   white-space: nowrap;
   padding-right: 4px;
 }
-.tabs button.active {
+.tabs button.active,
+.tabs a.active {
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
@@ -800,6 +810,62 @@ pre.code {
   margin: 4px 0;
 }
 
+/* Einstellungs- und Formularseiten: gut lesbare Breite */
+.narrow {
+  max-width: 860px;
+}
+
+/* Mehrfachauswahl (Server, Listen, Geräte): Häkchen; an/aus ist dagegen immer ein .switch */
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.checklist label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.checklist label:hover {
+  background: var(--panel-2);
+}
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+}
+input[type='file'].input {
+  padding: 6px 8px;
+}
+
+/* über die Suche angesprungene Einstellung */
+@keyframes flash {
+  0%,
+  60% {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.flash {
+  border-radius: var(--radius-sm);
+  animation: flash 2.4s ease-out;
+}
+
+/* Tastatur: sichtbarer Rahmen am gewählten Element */
+:where(button, a, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 ::selection {
   background: var(--accent-soft);
 }
@@ -832,4 +898,13 @@ pre.code {
 :root[data-density='compact'] .input,
 :root[data-density='compact'] select.input {
   height: 32px;
+}
+
+/* Spaltenkopf wie die Werte darunter; Wertelisten ohne Browser-Abstand */
+.table th.right,
+.table th.num {
+  text-align: right;
+}
+dl.kv {
+  margin: 0;
 }

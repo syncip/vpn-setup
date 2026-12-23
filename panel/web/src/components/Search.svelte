@@ -4,54 +4,18 @@
 </script>
 
 <script>
+  import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { get } from '../lib/api.js';
-  import { go, intent } from '../lib/state.svelte.js';
+  import { go, intent, openSetting } from '../lib/state.svelte.js';
+  import { NAV } from '../lib/nav.js';
+  import { ALL } from '../lib/settings.js';
   import { tokens } from '../lib/pick.js';
   import { PROTO_LABEL } from '../lib/format.js';
 
-  // Seiten, Reiter und Einstellungen (mit Stichwörtern, unter denen man sie sucht)
-  const PAGES = [
-    ['/', 'Übersicht', 'home', 'start dashboard live traffic aufmerksamkeit'],
-    ['/stats', 'Statistik · Verkehr', 'stats', 'traffic verlauf grafik statistik datenmenge'],
-    ['/stats/live', 'Statistik · Live', 'activity', 'live geschwindigkeit verbunden geräte online'],
-    ['/stats/exits', 'Statistik · Ausgänge', 'route', 'ausgang verkehr live grafik'],
-    ['/stats/dns', 'Statistik · DNS', 'globe', 'dns anfragen live grafik'],
-    ['/users', 'Nutzer', 'users', 'benutzer konten kunden'],
-    ['/servers', 'Server', 'server', 'wireguard vless hysteria openvpn protokolle'],
-    ['/users/plans', 'Tarife & Limits', 'tag', 'volumen drosselung limit tarif kontingent'],
-    ['/routing/map', 'Karte (Aufbau)', 'network', 'topologie karte homelab netzwerk aufbau stufen'],
-    ['/routing/live', 'Live-Karte', 'activity', 'topologie live verkehr störungen netzwerk'],
-    ['/servers/wg', 'WireGuard-Netz', 'network', 'netzwerk geräte homelab matrix mesh'],
-    ['/servers/access', 'Zugriff zwischen Netzen', 'lock', 'zugriff zwischen servern netze freigeben'],
-    ['/routing', 'Routing · Übersicht', 'route', 'ausgang externes vpn proxy'],
-    ['/routing/exits', 'Ausgänge', 'globe', 'externes vpn anbieter wireguard openvpn hochladen speedtest'],
-    ['/routing/groups', 'Ausgangsgruppen', 'layers', 'failover ausweich gruppe'],
-    ['/routing/rules', 'Ziel-Regeln', 'route', 'routing domains länder regeln'],
-    ['/routing/proxy', 'Proxy-Server', 'server', 'socks5 http proxy fernseher'],
-    ['/dns', 'DNS · Übersicht', 'globe', 'dns statistik anfragen gesperrt'],
-    ['/dns/log', 'DNS-Protokoll', 'list', 'dns log anfragen protokoll'],
-    ['/dns/profiles', 'DNS-Filterprofile', 'shield', 'filter profil kinder werbung'],
-    ['/dns/smart', 'SmartDNS', 'route', 'smartdns streaming netflix disney ausgang gruppe region'],
-    ['/dns/lists', 'DNS-Blocklisten', 'filter', 'blocklisten werbeblocker tracker adblock'],
-    ['/dns/external', 'DNS ohne VPN', 'globe', 'doh dot verschlüsselt freigabe zertifikat'],
-    ['/dns/settings', 'DNS-Einstellungen', 'settings', 'unbound upstream zwischenspeicher cache ttl'],
-    ['/routing/iplists', 'IP-Listen', 'filter', 'sperrliste freigabe länder ip'],
-    ['/system', 'Zustand', 'activity', 'system komponenten cpu ram anwenden einsammeln'],
-    ['/system', 'Portweiterleitungen prüfen', 'activity', 'port weiterleitung proxmox erreichbar dnat'],
-    ['/system/effective', 'Was gilt? (wirksame Einstellungen)', 'search', 'übersicht einstellungen wirksam gilt herkunft routing dns limits nutzer gerät server gruppe'],
-    ['/system/updates', 'Updates', 'download', 'paket update xray hysteria debian apt sicherheit version'],
-    ['/system/events', 'Ereignisse', 'clock', 'log protokoll fehler warnungen'],
-    ['/system/settings', 'Einstellungen · Allgemein', 'settings', 'domain server host abo port update-prüfung'],
-    ['/system/settings/security', 'Einstellungen · Sicherheit', 'lock', 'lokale netze private'],
-    ['/system/settings/security', 'Login-Sperre', 'shield', 'fehlversuche gesperrte adressen ip sperren entsperren brute force'],
-    ['/system/settings/notify', 'Benachrichtigungen', 'mail', 'e-mail smtp mailserver testmail'],
-    ['/system/settings/alarms', 'Alarme', 'alert', 'alarm schwelle cpu speicher datenträger limit ausgang gestört warnung e-mail'],
-    ['/routing/exits', 'Limits für Ausgänge', 'gauge', 'ausgang datenlimit volumen drosseln abschalten verbrauch'],
-    ['/system/settings/backup', 'Sicherung', 'archive', 'backup export einspielen wiederherstellen'],
-    ['/system/settings/admins', 'Administratoren', 'users', 'admin konten zugänge panel'],
-    ['/system/account', 'Mein Konto', 'user', 'passwort 2fa zwei-faktor totp sitzungen anmeldeprotokoll e-mail'],
-  ];
+  // Seiten aus dem Menü, Einstellungen aus ihrem Verzeichnis – neue Einträge dort ergänzen, nicht hier
+  const PAGES = NAV.flatMap((n) => (n.subs || [[n.path, n.label, n.icon, n.kw]]).map(([path, label, icon, kw]) => ({ group: 'Seiten', label, sub: n.subs ? n.label : '', icon, path, text: `${n.label} ${label} ${kw || ''}` })));
+  const FIELDS = ALL.map((i) => ({ group: 'Einstellungen', label: i.label, sub: i.group, icon: i.icon, run: () => openSetting(i.path, i.id), text: `${i.label} ${i.group} ${i.kw || ''}` }));
 
   let q = $state('');
   let sel = $state(0);
@@ -72,14 +36,14 @@
     if (search.open) {
       q = '';
       sel = 0;
-      loadIndex();
+      untrack(loadIndex); // sonst leert das Laden die schon getippte Eingabe wieder
       queueMicrotask(() => inputEl?.focus());
     }
   });
 
   const entries = $derived.by(() => {
     const out = [{ group: 'Aktionen', label: 'Nutzer anlegen', icon: 'plus', run: () => { intent.create = 'user'; go('/users'); }, text: 'nutzer anlegen neu hinzufügen' }];
-    for (const [path, label, icon, kw] of PAGES) out.push({ group: 'Seiten', label, icon, path, text: `${label} ${kw}` });
+    out.push(...PAGES, ...FIELDS);
     if (idx) {
       for (const u of idx.users) out.push({ group: 'Nutzer', label: u.name, sub: u.sub, icon: 'user', path: `/users/${u.id}`, off: u.off, text: `${u.name} ${u.sub || ''}` });
       for (const p of idx.peers) out.push({ group: 'Geräte und Zugänge', label: p.name, sub: p.sub, icon: 'phone', path: `/users/${p.user_id}/peers`, off: p.off, text: `${p.name} ${p.sub || ''} ${PROTO_LABEL[p.proto] || ''}` });
@@ -104,6 +68,7 @@
       if (l.startsWith(toks[0])) score += 40;
       if (l.includes(toks[0])) score += 20;
       if (e.group === 'Seiten' || e.group === 'Aktionen') score += 5;
+      if (e.group === 'Einstellungen') score += 4;
       if (e.off) score -= 3;
       scored.push([score, e]);
     }
@@ -177,7 +142,7 @@
           {@const i = flat.indexOf(e)}
           <button class="sr-item" class:sel={i === sel} class:off={e.off} onclick={() => pick(e)} onmousemove={() => (sel = i)}>
             <Icon name={e.icon} size={16} />
-            <span class="grow ellipsis"><span class="strong">{e.label}</span>{#if e.sub}<span class="muted small"> · {e.sub}</span>{/if}</span>
+            <span class="grow ellipsis"><span class="strong">{e.label}</span>{#if e.sub}<span class="muted small">&nbsp;· {e.sub}</span>{/if}</span>
             {#if e.off}<span class="badge muted">aus</span>{/if}
             {#if i === sel}<Icon name="arrow-right" size={14} />{/if}
           </button>

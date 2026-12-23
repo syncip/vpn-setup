@@ -53,7 +53,7 @@
   const alertIcon = { blocked: 'lock', expired: 'clock', throttled: 'gauge', limit: 'alert', expiring: 'calendar' };
 </script>
 
-<PageHead title="Übersicht" subtitle="Alles auf einen Blick · „Anpassen“ ordnet die Fenster und fügt weitere hinzu">
+<PageHead subtitle="Alles auf einen Blick · „Anpassen“ ordnet die Fenster und fügt weitere hinzu">
   <button class="btn" onclick={() => (load(), refresh++)}><Icon name="refresh" size={16} /> Aktualisieren</button>
 </PageHead>
 
@@ -63,7 +63,7 @@
   {#snippet w_attention()}
     <div class="card">
       <div class="card-head">
-        <h2>Braucht Aufmerksamkeit</h2>
+        <h3>Braucht Aufmerksamkeit</h3>
         {#if status.attention.length}<span class="badge {status.attention.some((a) => a.level === 'error') ? 'bad' : 'warn'}">{status.attention.length}</span>{/if}
         <span class="grow"></span><a href="#/system" class="small">Zustand</a>
       </div>
@@ -79,12 +79,12 @@
   {/snippet}
   {#snippet w_quick()}
     <div class="card">
-      <div class="card-head"><h2>Schnellaktionen</h2></div>
+      <div class="card-head"><h3>Schnellaktionen</h3></div>
       <div class="card-pad quick">
         <button class="btn" onclick={() => { intent.create = 'user'; go('/users'); }}><Icon name="plus" size={15} /> Nutzer anlegen</button>
         <a class="btn" href="#/routing/exits"><Icon name="globe" size={15} /> Ausgänge</a>
         <a class="btn" href="#/system"><Icon name="activity" size={15} /> Ports prüfen</a>
-        <a class="btn" href="#/system/settings/backup"><Icon name="archive" size={15} /> Sicherung</a>
+        <a class="btn" href="#/system/backup"><Icon name="archive" size={15} /> Sicherung</a>
         <a class="btn" href="#/dns/log"><Icon name="list" size={15} /> DNS-Protokoll</a>
         <a class="btn" href="#/system/events"><Icon name="clock" size={15} /> Ereignisse</a>
       </div>
@@ -141,7 +141,7 @@
   {/snippet}
   {#snippet w_groups()}
     <div class="card">
-      <div class="card-head"><h2>Ausgangsgruppen</h2><a href="#/routing/groups" class="small">Alle</a></div>
+      <div class="card-head"><h3>Ausgangsgruppen</h3><a href="#/routing/groups" class="small">Alle</a></div>
       <div class="list">
         {#each ex?.groups || [] as g}
           {@const st = GSTATE[g.status?.state] || ['muted', g.enabled ? 'prüft' : 'aus']}
@@ -155,7 +155,7 @@
             <span class="badge {st[0]}">{st[1]}</span>
           </a>
         {:else}
-          <div class="empty small">{ex ? 'Keine Gruppen eingerichtet' : 'Lädt …'} <a href="#/routing/groups">Gruppen</a></div>
+          <div class="empty small">{ex ? 'Keine Gruppen eingerichtet' : 'Lade …'} <a href="#/routing/groups">Gruppen</a></div>
         {/each}
       </div>
     </div>
@@ -203,7 +203,7 @@
   {/snippet}
   {#snippet w_servers()}
     <div class="card">
-      <div class="card-head"><h2>Server</h2><a href="#/servers" class="small">Alle</a></div>
+      <div class="card-head"><h3>Server</h3><a href="#/servers" class="small">Alle</a></div>
       <div class="list">
         {#each d.servers as s}
           <a class="item" href={s.protocol === 'wireguard' ? `#/servers/wg/${s.id}` : '#/servers'}>
@@ -240,7 +240,7 @@
   {/snippet}
   {#snippet w_top()}
     <div class="card">
-      <div class="card-head"><h2>Top-Nutzer</h2><span class="muted small">30 Tage</span></div>
+      <div class="card-head"><h3>Top-Nutzer</h3><span class="muted small">30 Tage</span></div>
       <div class="list">
         {#each d.top as t}
           <a class="item" href="#/users/{t.id}">
@@ -257,7 +257,7 @@
   {/snippet}
   {#snippet w_events()}
     <div class="card">
-      <div class="card-head"><h2>Ereignisse</h2><a href="#/system/events" class="small">Alle</a></div>
+      <div class="card-head"><h3>Ereignisse</h3><a href="#/system/events" class="small">Alle</a></div>
       <div class="list">
         {#each d.events as e}
           <div class="item ev">

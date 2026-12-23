@@ -168,17 +168,16 @@
 </script>
 
 <PageHead
-  title={tab === 'access' ? 'Zugriff zwischen Netzen' : tab === 'wg' ? 'WireGuard-Netz' : 'Karte'}
   subtitle={tab === 'access' ? 'Wer welche WireGuard-Netze erreichen darf' : tab === 'wg' ? 'Geräte und Netze eines WireGuard-Servers' : tab === 'live' ? 'Geräte, Verkehr und Störungen in Echtzeit' : 'Welcher Server über welche Ausgänge ins Internet geht'}
   helpTitle="Netzwerk"
 >
   {#snippet help()}
     <p><b>Karte → Aufbau:</b> Welcher Server über welche Ausgänge ins Internet geht (Stufe 1 verbindet direkt, jede weitere über die vorige). Ziehen: Server auf einen Ausgang, eine Gruppe oder „Direkt“ = Weg des Servers; Ausgang auf Ausgang = dahinter schalten; Ausgang auf Gruppe = aufnehmen. „Server“, „Ausgang“ und „Gruppe“ oben hineinziehen = anlegen.</p>
     <p><b>Karte → Live:</b> Wer verbunden ist, wohin der Verkehr gerade fließt und wo es hakt. Bei vielen Nutzern ist die Karte kompakt – Nutzer aufklappen oder suchen.</p>
-    <p><b>Server → Zugriff:</b> Welche Nutzer, Tarife oder Geräte andere WireGuard-Netze erreichen dürfen (z. B. Anna auf WireGuard 1 und 2).</p>
+    <p><b>Server → Zugriff zwischen Netzen:</b> Welche Nutzer, Tarife oder Geräte andere WireGuard-Netze erreichen dürfen (z. B. Anna auf WireGuard 1 und 2).</p>
     <p><b>Server → WireGuard-Netz:</b> Geräte und Netze, die über einen WireGuard-Server miteinander verbunden sind, und wer wen erreichen darf (Karte, Matrix, Liste).</p>
   {/snippet}
-  {#if sid}<button class="btn primary" onclick={add}><Icon name="plus" size={16} /> Gerät hinzufügen</button>{/if}
+  {#if sid}<button class="btn primary" onclick={add}><Icon name="plus" size={16} /> Gerät anlegen</button>{/if}
 </PageHead>
 
 {#if tab === 'wg' && mesh.length > 1}
@@ -193,7 +192,7 @@
 {#if tab === 'access'}
   <NetAccess />
 {:else if tab === 'wg' && !sid}
-  <div class="card card-pad muted small">{servers.length ? 'Noch kein WireGuard-Server angelegt.' : 'Lädt …'} <a href="#/servers">Server verwalten</a></div>
+  <div class="card card-pad muted small">{servers.length ? 'Noch kein WireGuard-Server angelegt.' : 'Lade …'} <a href="#/servers">Server verwalten</a></div>
 {:else if !sid}
   <div class="spread mapbar">
     <div class="segmented" role="tablist" aria-label="Ansicht der Karte">
@@ -221,7 +220,7 @@
     {#snippet w_map()}
     <div class="card">
       <div class="card-head">
-        <h2>{view === 'map' ? 'Karte' : 'Zugriffsmatrix'}</h2>
+        <h3>{view === 'map' ? 'Karte' : 'Zugriffsmatrix'}</h3>
         <div class="row wrap">
           {#if nodes.length > 6}<SearchInput bind:value={nq} placeholder="Gerät, Nutzer, Adresse, Netz …" width="240px" />{/if}
           {#if nodes.length > 6}
@@ -283,7 +282,7 @@
           {#if nodes.length && !shownNodes.length}
             <div class="map-empty"><h3>Keine Treffer</h3><p class="muted">Kein Gerät passt zu „{nq}“.</p></div>
           {:else if !nodes.length}
-            <div class="map-empty"><h3>Noch keine Geräte</h3><p class="muted">Füge dein Homelab, PCs oder Handys hinzu.</p><button class="btn primary" onclick={add}><Icon name="plus" size={16} /> Gerät hinzufügen</button></div>
+            <div class="map-empty"><h3>Noch keine Geräte</h3><p class="muted">Füge dein Homelab, PCs oder Handys hinzu.</p><button class="btn primary" onclick={add}><Icon name="plus" size={16} /> Gerät anlegen</button></div>
           {/if}
         </div>
         <div class="legend tiny muted">
@@ -321,7 +320,7 @@
     {#snippet w_list()}
     <div class="card">
       <div class="card-head">
-        <h2>Geräte <span class="muted small">{filtered ? `${shownNodes.length} von ${nodes.length}` : nodes.length} · {groups.length} Nutzer</span></h2>
+        <h3>Geräte <span class="muted small">{filtered ? `${shownNodes.length} von ${nodes.length}` : nodes.length} · {groups.length} Nutzer</span></h3>
         {#if grouped}
           <div class="row" style="gap:6px">
             <button class="btn sm ghost" onclick={() => allGroups(true)}>Alle aufklappen</button>

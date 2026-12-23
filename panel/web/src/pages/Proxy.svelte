@@ -1,6 +1,7 @@
 <script>
   import Icon from '../components/Icon.svelte';
   import ProtoLogo from '../components/ProtoLogo.svelte';
+  import Switch from '../components/Switch.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Board from '../components/Board.svelte';
   import Modal from '../components/Modal.svelte';
@@ -30,9 +31,9 @@
   ];
   const SUB = {
     overview: 'Wohin der Verkehr geht: Ziel-Regeln → Gruppen → Ausgänge',
-    exits: 'Externe VPNs (WireGuard, OpenVPN) und Tor als Weg ins Internet',
-    groups: 'Ausgänge mit Reihenfolge und automatischem Ausweichen',
-    rules: 'Welcher Verkehr über welche Gruppe läuft',
+    exits: 'Externe VPNs (WireGuard, OpenVPN) und Tor als Weg ins Internet – nur für Gruppen, der Server selbst nutzt sie nicht',
+    groups: 'Mehrere Ausgänge in fester Reihenfolge: fällt einer aus, übernimmt der nächste – auf Wunsch mit Wechsel nach Zeit oder Menge',
+    rules: 'Welcher Verkehr über welche Ausgänge läuft (auch hintereinander) – für WireGuard, OpenVPN, VLESS, Hysteria2 und Proxy',
     proxy: 'SOCKS5/HTTP-Zugänge für Geräte ohne VPN-App',
   };
   // unbekannter Tab in der Adresse → erster Tab statt leerer Seite
@@ -496,9 +497,9 @@
   }
 </script>
 
-<PageHead title={tab === 'overview' ? 'Routing' : TABS.find((t) => t[0] === tab)?.[1]} subtitle={SUB[tab]} helpTitle="Routing">
+<PageHead subtitle={SUB[tab]} helpTitle="Routing">
   {#snippet help()}
-    <p><b>Proxy:</b> SOCKS5/HTTP-Zugänge für Geräte ohne VPN-App (z. B. Fernseher). Zugänge legst du beim Nutzer an (Zugang hinzufügen → Proxy).</p>
+    <p><b>Proxy:</b> SOCKS5/HTTP-Zugänge für Geräte ohne VPN-App (z. B. Fernseher). Zugänge legst du beim Nutzer an (Zugang anlegen → Proxy).</p>
     <p><b>Ausgänge:</b> WireGuard- oder OpenVPN-Konfigurationen externer Anbieter. Hochgeladene Konfigurationen werden bereinigt: Skripte (PostUp, up/down), Routen, DNS-Änderungen und Dateiverweise fallen weg.</p>
     <p><b>Gruppen:</b> Der Server prüft alle 30 Sekunden Antwortzeit und Verlust jedes Ausgangs (Ping und HTTPS über den Tunnel) und schaltet bei Störung auf den nächsten Ausgang der Gruppe; zurück geht es, wenn der bevorzugte Ausgang 10 Minuten stabil war. Nur IPv4.</p>
     <p><b>Ziel-Regeln:</b> legen fest, welcher Verkehr über welche Gruppe läuft.</p>
@@ -512,12 +513,6 @@
   {#if tab === 'rules'}<button class="btn primary" onclick={() => rules?.add()}><Icon name="plus" size={16} /> Regel anlegen</button>{/if}
   {#if tab === 'proxy'}<button class="btn primary" onclick={() => openServer()}><Icon name="plus" size={16} /> Proxy anlegen</button>{/if}
 </PageHead>
-
-<div class="tabs pagetabs">
-  {#each TABS as [id, label, icon]}
-    <button class:active={tab === id} onclick={() => go(id === 'overview' ? '/routing' : `/routing/${id}`)}><Icon name={icon} size={14} /> {label}</button>
-  {/each}
-</div>
 
 {#if d.error}<div class="notice bad" style="margin-bottom:16px"><Icon name="alert" /><span>{d.error}</span></div>{/if}
 
@@ -592,7 +587,7 @@
 {#if tab === 'proxy'}
 <div class="card">
   <div class="card-head">
-    <div><h2>Proxy-Server <Info title="Proxy-Server" wide><p>Zugänge legst du beim Nutzer an (Zugang hinzufügen → Proxy).</p><PortHelp ports={servers.filter((s) => s.enabled).flatMap((s) => (s.ports || []).map((p) => ({ ...p, server: s.name })))} /></Info></h2></div>
+    <div><h3>Proxy-Server <Info title="Proxy-Server" wide><p>Zugänge legst du beim Nutzer an (Zugang anlegen → Proxy).</p><PortHelp ports={servers.filter((s) => s.enabled).flatMap((s) => (s.ports || []).map((p) => ({ ...p, server: s.name })))} /></Info></h3></div>
   </div>
   <div class="list">
     {#each servers as s}
@@ -619,7 +614,6 @@
 {/if}
 
 {#if tab === 'groups'}
-<div class="muted small" style="margin-bottom:12px">Mehrere Ausgänge in fester Reihenfolge – fällt einer aus, übernimmt der nächste automatisch. Auf Wunsch wechselt die Gruppe zufällig nach Zeit oder Datenmenge bzw. verteilt je Ziel.</div>
 <div class="grid cols-2">
   {#each d.groups as g}
     {@const st = groupState(g)}
@@ -729,7 +723,6 @@
 {/if}
 
 {#if tab === 'exits'}
-<div class="muted small" style="margin-bottom:12px">Externe VPN-Verbindungen – nur für Gruppen, der Server selbst nutzt sie nicht.</div>
   {#snippet w_exits()}
   <div class="card">
     <div class="table-wrap">
@@ -865,7 +858,7 @@
       <div class="field">
         <label for="tor-br">Brücken <Info title="Brücken (Bridges)" text="Nur nötig, wenn der Zugang zum Tor-Netz gesperrt ist. Je Zeile eine Brücke, z. B. „obfs4 1.2.3.4:443 FINGERPRINT cert=… iat-mode=0“. obfs4 und webtunnel brauchen das Paket obfs4proxy, snowflake das Paket snowflake-client." /></label>
         <textarea id="tor-br" class="input mono" rows="3" bind:value={ex.bridges} placeholder={exCur?.bridges ? `${exCur.bridges} Brücke(n) gespeichert – leer lassen = unverändert` : 'leer = ohne Brücken (direkt ins Tor-Netz)'}></textarea>
-        {#if exCur?.bridges}<label class="small"><input type="checkbox" bind:checked={ex.clearBridges} /> gespeicherte Brücken entfernen</label>{/if}
+        {#if exCur?.bridges}<Switch small bind:checked={ex.clearBridges}>Gespeicherte Brücken entfernen</Switch>{/if}
       </div>
     {:else}
     <div class="field">
@@ -1013,11 +1006,11 @@
         {#if gr.rot.mode}
           <div class="stack" style="gap:8px;margin-top:8px">
             <div class="row wrap rotline">
-              <label class="check"><input type="checkbox" bind:checked={gr.rot.time} /> {gr.rot.mode === 'dest' ? 'Neu mischen nach Zeit' : 'Wechsel nach Zeit'}</label>
+              <Switch bind:checked={gr.rot.time}>{gr.rot.mode === 'dest' ? 'Neu mischen nach Zeit' : 'Wechsel nach Zeit'}</Switch>
               {#if gr.rot.time}<span class="row small" style="gap:6px">zufällig <input class="input num" type="number" min="1" bind:value={gr.rot.min_min} /> bis <input class="input num" type="number" min="1" bind:value={gr.rot.max_min} /> Min.</span>{/if}
             </div>
             <div class="row wrap rotline">
-              <label class="check"><input type="checkbox" bind:checked={gr.rot.gb} /> {gr.rot.mode === 'dest' ? 'Neu mischen nach Datenmenge' : 'Wechsel nach Datenmenge'}</label>
+              <Switch bind:checked={gr.rot.gb}>{gr.rot.mode === 'dest' ? 'Neu mischen nach Datenmenge' : 'Wechsel nach Datenmenge'}</Switch>
               {#if gr.rot.gb}<span class="row small" style="gap:6px">zufällig <input class="input num" type="number" min="0.01" step="0.1" bind:value={gr.rot.min_gb} /> bis <input class="input num" type="number" min="0.01" step="0.1" bind:value={gr.rot.max_gb} /> GB</span>{/if}
             </div>
             {#if gr.rot.mode === 'group' && !gr.rot.time && !gr.rot.gb}<div class="tiny" style="color:var(--warn)">Zeit oder Datenmenge wählen – sonst wechselt die Gruppe nie.</div>{/if}
@@ -1026,7 +1019,7 @@
               <div class="field"><label for="gr-drain">Alte Verbindungen halten (Min.) <Info title="Auslaufen" text="So lange bleibt der bisherige Ausgang höchstens verbunden, damit laufende Verbindungen zu Ende laufen können. Enden sie früher, wird er früher frei." /></label><input id="gr-drain" class="input" type="number" min="1" bind:value={gr.rot.drain_min} /></div>
               <div class="field"><label for="gr-warm">Vorlauf (Sek.) <Info title="Vorlauf" text="So früh vor dem Wechsel wird der nächste Ausgang verbunden und geprüft, wenn er in Bereitschaft ist (mindestens 45 s). Beim Wechsel nach Datenmenge: ab 85 % der Menge." /></label><input id="gr-warm" class="input" type="number" min="0" bind:value={gr.rot.warm_sec} /></div>
             </div>
-            <label class="check small"><input type="checkbox" bind:checked={gr.rot.flush_dns} /> DNS-Zwischenspeicher der Gruppe beim Wechsel leeren <Info title="DNS beim Wechsel" text="Der DNS-Server der Gruppe (Unbound über den Ausgang) startet kurz neu, damit Antworten zum Standort des neuen Ausgangs passen und alte Anfragen nicht verknüpft werden können." /></label>
+            <Switch small bind:checked={gr.rot.flush_dns}>DNS-Zwischenspeicher der Gruppe beim Wechsel leeren <Info title="DNS beim Wechsel" text="Der DNS-Server der Gruppe (Unbound über den Ausgang) startet kurz neu, damit Antworten zum Standort des neuen Ausgangs passen und alte Anfragen nicht verknüpft werden können." /></Switch>
           </div>
         {/if}
       </div>
@@ -1034,12 +1027,12 @@
     {#if gr.blk}
       <div class="field rotbox">
         <span class="label">Block-Prüfung <Info title="Block-Prüfung" wide text="Prüft Ziele (Websites) über jeden Ausgang der Gruppe – wie ein Browser. Kommt über einen Ausgang ein Captcha, eine Sperrseite oder scheitert das Ziel mehrmals in Folge, läuft dieses Ziel automatisch über einen anderen Ausgang der Gruppe, der nachweislich funktioniert (Gegenprobe). Die Ergebnisse werden gespeichert und nur in großen Abständen erneuert – bekannte Ziele werden nicht ständig neu geprüft. Fehlschläge aus dem Verkehr zählen mit – Verbindungsfehler des Proxys und Verbindungen der Geräte, deren Aufbau über einen Ausgang hängt (passiv erkannt, ohne eigene Anfragen) – und lösen bei Bedarf sofort eine Prüfung aus." /></span>
-        <label class="check"><input type="checkbox" bind:checked={gr.blk.on} /> Ziele prüfen und bei Sperre ausweichen</label>
+        <Switch bind:checked={gr.blk.on}>Ziele prüfen und bei Sperre ausweichen</Switch>
         {#if gr.blk.on}
           <div class="stack" style="gap:8px;margin-top:8px">
             <div class="field"><label for="gr-blkd">Feste Ziele <span class="muted tiny">(eins pro Zeile, z. B. example.org – gilt auch für Unterdomains)</span></label><textarea id="gr-blkd" class="input" rows="3" bind:value={gr.blk.domains} placeholder="shop.example.org"></textarea></div>
             <div class="row wrap rotline">
-              <label class="check"><input type="checkbox" bind:checked={gr.blk.auto} /> dazu die meistbesuchten Ziele der Gruppe</label>
+              <Switch bind:checked={gr.blk.auto}>dazu die meistbesuchten Ziele der Gruppe</Switch>
               {#if gr.blk.auto}<span class="row small" style="gap:6px">die <input class="input num" type="number" min="1" max="200" bind:value={gr.blk.top} /> häufigsten (DNS, 7 Tage)</span>{/if}
             </div>
             <div class="grid cols-3">
@@ -1047,7 +1040,7 @@
               <div class="field"><label for="gr-blkbad">„Gesperrt“ erneut prüfen (Std.)</label><input id="gr-blkbad" class="input" type="number" min="1" bind:value={gr.blk.bad_hours} /></div>
               <div class="field"><label for="gr-blkf">Gesperrt ab … Fehlern in Folge</label><input id="gr-blkf" class="input" type="number" min="1" max="20" bind:value={gr.blk.fails} /></div>
             </div>
-            <label class="check small"><input type="checkbox" bind:checked={gr.blk.realtime} /> Proxy weicht sofort aus <Info title="Echtzeit" text="Kommt eine Verbindung des Proxys über den Ausgang nicht zustande, versucht der Proxy es ohne Wartezeit über den nächsten Ausgang der Gruppe. Der Fehlschlag zählt für die Block-Prüfung." /></label>
+            <Switch small bind:checked={gr.blk.realtime}>Proxy weicht sofort aus <Info title="Echtzeit" text="Kommt eine Verbindung des Proxys über den Ausgang nicht zustande, versucht der Proxy es ohne Wartezeit über den nächsten Ausgang der Gruppe. Der Fehlschlag zählt für die Block-Prüfung." /></Switch>
             {#if !gr.blk.auto && !String(gr.blk.domains || '').trim()}<div class="tiny" style="color:var(--warn)">Ziele eintragen oder die meistbesuchten Ziele einschalten.</div>{/if}
           </div>
         {/if}
@@ -1177,12 +1170,6 @@
   }
   .input.num {
     width: 80px;
-  }
-  .check {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
   }
   .glim {
     padding: 8px 10px;

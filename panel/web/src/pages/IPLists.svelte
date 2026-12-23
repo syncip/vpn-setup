@@ -88,7 +88,7 @@
   const entryCount = $derived((form.entries || '').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean).length);
 </script>
 
-<PageHead title="IP-Listen" subtitle="Sperr-, Freigabe- und Ziellisten" helpTitle="IP-Listen">
+<PageHead subtitle="Sperr-, Freigabe- und Ziellisten" helpTitle="IP-Listen">
   {#snippet help()}
     <p><b>Sperrliste:</b> Gesperrte Adressen können sich nicht mehr verbinden; bestehende Verbindungen werden getrennt.</p>
     <p><b>Freigabeliste:</b> Gibt es für einen Dienst eine, dürfen nur deren Adressen verbinden – Sperrlisten gelten trotzdem.</p>
@@ -146,7 +146,7 @@
       <div class="actions">
         <button class="btn sm" onclick={() => openList(l)}><Icon name="edit" size={15} /> Bearbeiten</button>
         <button class="btn sm ghost" onclick={() => toggle(l)}><Icon name="power" size={15} /> {l.enabled ? 'Deaktivieren' : 'Aktivieren'}</button>
-        {#if l.url}<button class="btn sm ghost" onclick={() => refresh(l)} disabled={busy === l.id}><Icon name="refresh" size={15} /> {busy === l.id ? 'Lädt …' : 'Neu laden'}</button>{/if}
+        {#if l.url}<button class="btn sm ghost" onclick={() => refresh(l)} disabled={busy === l.id}><Icon name="refresh" size={15} /> {busy === l.id ? 'Lade …' : 'Neu laden'}</button>{/if}
         <span class="grow"></span>
         <button class="btn sm icon ghost danger" title="Löschen" onclick={() => remove(l)}><Icon name="trash" size={15} /></button>
       </div>
@@ -191,9 +191,9 @@
       <span class="label">Gilt für</span>
       <label class="switch"><input type="checkbox" bind:checked={form.all} /><span class="track"></span> Alle Dienste (auch künftige)</label>
       {#if !form.all}
-        <div class="srvs">
+        <div class="checklist">
           {#each servers as s}
-            <label class="srv">
+            <label>
               <input type="checkbox" checked={form.servers.includes(s.id)} onchange={() => toggleServer(s.id)} />
               <ProtoLogo id={s.protocol} size={18} />
               <span class="grow">{s.name}</span>
@@ -256,26 +256,5 @@
   .label {
     font-weight: 600;
     font-size: var(--fs-md);
-  }
-  .srvs {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 240px;
-    overflow: auto;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    margin-top: 8px;
-  }
-  .srv {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    cursor: pointer;
-  }
-  textarea.input {
-    resize: vertical;
-    font-size: var(--fs-sm);
   }
 </style>

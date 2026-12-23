@@ -88,7 +88,7 @@
   });
 </script>
 
-<PageHead title="Was gilt?" subtitle="Alle wirksamen Einstellungen für einen Nutzer, ein Gerät, einen Server oder eine Gruppe" helpTitle="Was gilt?">
+<PageHead subtitle="Alle wirksamen Einstellungen für einen Nutzer, ein Gerät, einen Server oder eine Gruppe" helpTitle="Was gilt?">
   {#snippet help()}
     <p>Viele Einstellungen lassen sich auf mehreren Ebenen setzen – für alle, je Server, je Nutzer oder je Gerät. Diese Seite zeigt, was am Ende <b>wirklich gilt</b>, und woher es kommt (grau rechts: „über …“).</p>
     <p>Die Werte stammen aus denselben Daten, mit denen das Panel die Konfiguration erzeugt. Ein Klick auf einen verknüpften Eintrag (Pfeil) öffnet dessen Übersicht, das Stift-Symbol die Seite zum Ändern.</p>
@@ -112,7 +112,7 @@
   <div class="kinds">
     {#each Object.entries(KINDS) as [k, [label, icon]]}
       <div class="card kind">
-        <div class="card-head"><h2><Icon name={icon} size={16} /> {label}</h2><span class="muted small">{counts[k] || 0}</span></div>
+        <div class="card-head"><h3>{label}</h3><span class="muted small">{counts[k] || 0}</span></div>
         <div class="klist">
           {#each targets.filter((t) => t.kind === k).slice(0, 8) as t (t.id)}
             <a href={`#/system/effective/${k}/${t.id}`} class:off={t.off}>
@@ -145,7 +145,7 @@
   <div class="grid">
     {#each sections as s (s.key)}
       <div class="card sec">
-        <div class="card-head"><h2><Icon name={s.icon} size={16} /> {s.title}</h2></div>
+        <div class="card-head"><h3>{s.title}</h3></div>
         {#if s.rows?.length}
           <div class="rows">
             {#each s.rows as r, i (i)}

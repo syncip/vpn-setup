@@ -3,6 +3,7 @@
   // vor Updates, vor dem Einspielen und von Hand). Einspielen und Herunterladen nur mit Passwort/2FA.
   import Icon from './Icon.svelte';
   import Info from './Info.svelte';
+  import Loading from './Loading.svelte';
   import Modal from './Modal.svelte';
   import { confirmDialog } from './Confirm.svelte';
   import { get, post, put, del, run, postFile } from '../lib/api.js';
@@ -85,10 +86,10 @@
   }
 </script>
 
-<div class="card" style="grid-column:1/-1">
+<div class="card" data-setting="backup_auto">
   <div class="card-head">
     <h3>
-      <Icon name="archive" size={16} /> Wiederherstellungspunkte
+      Wiederherstellungspunkte auf diesem Server
       <Info title="Wiederherstellungspunkte" wide>
         <p>Das Panel legt Sicherungen selbst auf dem Server ab (Datenordner, Unterordner <span class="mono">backups</span>):</p>
         <ul>
@@ -100,10 +101,10 @@
         <p>Beim Einspielen sichert das Panel den aktuellen Stand vorher als eigenen Punkt – ein Fehlgriff lässt sich also rückgängig machen.</p>
       </Info>
     </h3>
-    {#if d}<span class="muted small">{d.points.length} Punkte · {bytes(d.total)}</span>{/if}
+    {#if d}<span class="muted small">{d.points.length} {d.points.length === 1 ? 'Punkt' : 'Punkte'} · {bytes(d.total)}</span>{/if}
   </div>
   {#if !d}
-    <div class="card-pad muted small">Lade …</div>
+    <Loading bare />
   {:else}
     <div class="card-pad stack-sm">
       <div class="row wrap" style="gap:8px">
@@ -118,7 +119,7 @@
     </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Zeitpunkt</th><th>Art</th><th>Version</th><th class="num">Größe</th><th></th></tr></thead>
+        <thead><tr><th>Zeitpunkt</th><th>Art</th><th>Version</th><th class="right">Größe</th><th></th></tr></thead>
         <tbody>
           {#each d.points as p (p.id)}
             <tr>
@@ -128,11 +129,11 @@
               </td>
               <td><span class="badge {KIND[p.kind]?.[1] || ''}">{KIND[p.kind]?.[0] || p.kind}</span></td>
               <td class="mono small">{p.version}</td>
-              <td class="num small nowrap">{bytes(p.size)}</td>
-              <td class="actions nowrap">
+              <td class="right small nowrap">{bytes(p.size)}</td>
+              <td class="right nowrap">
                 <button class="btn sm" onclick={() => open('restore', p)} title="Diesen Stand wiederherstellen"><Icon name="refresh" size={14} /> Einspielen</button>
-                <button class="btn sm ghost icon" onclick={() => open('download', p)} title="Herunterladen (mit eigenem Passwort)" aria-label="Herunterladen"><Icon name="download" size={14} /></button>
-                <button class="btn sm ghost icon" onclick={() => remove(p)} title="Löschen" aria-label="Löschen"><Icon name="trash" size={14} /></button>
+                <button class="btn sm ghost icon" onclick={() => open('download', p)} title="Herunterladen (mit eigenem Passwort)" aria-label="Herunterladen"><Icon name="download" size={15} /></button>
+                <button class="btn sm ghost icon danger" onclick={() => remove(p)} title="Löschen" aria-label="Löschen"><Icon name="trash" size={15} /></button>
               </td>
             </tr>
           {:else}
@@ -165,17 +166,8 @@
   </div>
   {#snippet footer()}
     <button class="btn" onclick={() => (dlg.open = false)}>Abbrechen</button>
-    <button class="btn {dlg.mode === 'restore' ? 'danger' : 'primary'}" onclick={submit} disabled={!!busy || !credsOk || !pwOk}>
+    <button class="btn {dlg.mode === 'restore' ? 'danger solid' : 'primary'}" onclick={submit} disabled={!!busy || !credsOk || !pwOk}>
       {#if dlg.mode === 'restore'}<Icon name="refresh" size={15} /> {busy === 'restore' ? 'Prüfe …' : 'Einspielen und neu starten'}{:else}<Icon name="download" size={15} /> {busy === 'download' ? 'Erstelle …' : 'Herunterladen'}{/if}
     </button>
   {/snippet}
 </Modal>
-
-<style>
-  .actions {
-    text-align: right;
-  }
-  .actions .btn + .btn {
-    margin-left: 4px;
-  }
-</style>

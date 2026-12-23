@@ -13,11 +13,11 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 
 | Aufgabe | Stelle |
 |---|---|
-| neue Einstellung | Vorgabe in `settingDefaults` (`internal/engine/engine.go`), Prüfung in `internal/engine/settings.go` (`ValidateSetting`), Oberfläche meist `web/src/pages/Settings.svelte` |
+| neue Einstellung | Vorgabe in `settingDefaults` (`internal/engine/engine.go`), Prüfung in `internal/engine/settings.go` (`ValidateSetting`), Feld in `web/src/pages/settings/<Seite>.svelte`, **Eintrag in `web/src/lib/settings.js`** (Verzeichnis und Suche; `id` = `data-setting` am Feld) |
 | neuer API-Endpunkt | Route in `internal/api/api.go` (`Handler()`), Handler in der Themen-Datei unter `internal/api/` |
 | neue Tabelle / Spalte | Migration ans Ende von `migrations` in `internal/store/store.go`, Zugriffe in der Themen-Datei unter `internal/store/` |
 | neues Protokoll | Paket unter `internal/proto/<name>/` mit `proto.Driver` (`internal/proto/proto.go`), in `main.go` importieren |
-| neue Seite / neuer Reiter | `web/src/App.svelte` (Menü `NAV`, Routen), Seite unter `web/src/pages/`; alte Adressen → `MOVED` in `web/src/lib/state.svelte.js` |
+| neue Seite / neuer Reiter | `web/src/lib/nav.js` (Menü, Titel, Suche), Route in `web/src/App.svelte`, Seite unter `web/src/pages/`; alte Adressen → `MOVED` in `web/src/lib/state.svelte.js` |
 | Firewall (nftables) | `internal/engine/nft.go` (Tabelle `inet vpnpanel`), Regeln aus `routes.go`, `acl.go`, `private.go`, `netaccess.go`, `smartdns.go` |
 | Systembefehle | immer über `system.Runner` (`e.Sys`) – im Testmodus (`-dev`) nur protokolliert |
 
@@ -41,7 +41,7 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
   · `unbound.go` (Selbstprüfung) · `unbound_groups.go` (Unbound je Gruppe)
 - **SmartDNS:** `smartdns.go` (Profile, Zuordnung, nft) · `smartproxy.go` (SNI-Proxy für Geräte ohne VPN) · `smartstats.go` (Statistik, nft-Zähler)
 - **Betrieb:** `notify.go` (Mail) · `alarms.go` · `attention.go` („Braucht Aufmerksamkeit“) · `hoststats.go` · `portcheck.go`
-  · `exithist.go` (Live-Verlauf der Ausgänge, 30 Min.) · `update.go` (Update-Prüfung) · `selfupdate.go` (**Update aus dem Panel**, Wächter) · `points.go` (Wiederherstellungspunkte)
+  · `exithist.go` (Live-Verlauf der Ausgänge, 30 Min.) · `update.go` (Update-Prüfung) · `selfupdate.go` (**Update aus dem Panel**, Wächter) · `points.go` (Wiederherstellungspunkte) · `backupremote.go` (tägliche externe Sicherung)
   · `pkgupdate.go` (Paket-Updates anzeigen) · `pkgauto.go` (automatisch einspielen, unattended-upgrades) · `legacy.go` (Übernahme Bash-Setup) · `singbox.go` · `connlimit.go` · `lock_*.go`, `disk_*.go`
 
 ### `api` – HTTP
@@ -50,7 +50,7 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 - `objects.go` Ausgänge und Gruppen · `exitstats.go` Statistik der Ausgänge · `iplists.go` · `routes.go` Ziel-Regeln · `chains.go` Kaskade über Ziel-Regeln · `netaccess.go`
 - `dns.go` (Einstellungen, Filterprofile) · `dns_lists.go` (Blocklisten, Protokoll) · `dnsext.go` · `smartdns.go` · `smartstats.go`
 - `effective.go` + `effective_kinds.go` („Was gilt?“) · `topology.go` (Netzwerkkarte) · `live.go` · `status.go` · `search.go` · `layout.go`
-- `alarms.go` · `points.go` (Update installieren/Rücksprung, Wiederherstellungspunkte) · `sub.go` (Abo-Auslieferung)
+- `alarms.go` · `points.go` (Update installieren/Rücksprung, Wiederherstellungspunkte) · `backupremote.go` (externe Sicherung) · `sub.go` (Abo-Auslieferung)
 - `period.go` **Zeitraum/Gliederung aller Verläufe** (`?from&to&grain&tz`, stündlich gespeichert → Tag/Woche/Monat hier gebildet),
   `calStarts` (heute/Woche/Monat/Jahr); Verkehr: `users.go` (`series`, `trafficTotals`), Server: `servers.go` (`serverTotals`), Ausgänge: `exitstats.go` (`exitLive`, `exitTraffic`, `exitTotals`)
 
@@ -64,23 +64,34 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 ### Weitere Pakete
 - `exits/` externe VPNs: `exits.go` (Manager, Modelle) · `parse.go` (Configs bereinigen) · `health.go` (Prüfung) · `rotate.go` · `standby.go`
   · `cascade.go` · `pins.go` (weicher Wechsel) · `override.go` · `passive.go` · `blockcfg.go` · `tor.go` · `onion.go` (.onion: Schein-Adressen 198.18.0.0/15 fest an ihre Tor-Instanz) · `mark_*.go`
-- `backup/` `backup.go` (Format, Einspielen beim Start) · `points.go` (Wiederherstellungspunkte)
+- `backup/` `backup.go` (Format, Einspielen beim Start) · `points.go` (Wiederherstellungspunkte) · `remote/` (Ziele WebDAV, SFTP, Ordner für den Testmodus)
 - `system/` Befehle/Dateien, `Dry` für den Testmodus · `geo/` Länder aus RIR-Listen · `tor2socks/` TUN → Tor · `webui/` eingebettete Oberfläche
 - Wurzel: `main.go` (`serve`, `version`, `update-apply`, `tun2socks`) · `cli.go`, `cli_backup.go` (Befehl `vpn`) · `demo.go` (Demo-Daten)
 
 ## Oberfläche (`web/src`, Svelte 5)
 
-- `App.svelte` Rahmen, Menü (`NAV`), Routen · `lib/state.svelte.js` Anmeldung, Meta, Route, `MOVED` · `lib/api.js` `get/post/put/del/run/postFile/upload`
+- `App.svelte` Rahmen, Routen · `lib/nav.js` Menü (Titel, Reiter und Suche kommen daraus) · `lib/settings.js` Verzeichnis aller Einstellungen · `lib/state.svelte.js` Anmeldung, Meta, Route, `MOVED`, `openSetting` · `lib/api.js` `get/post/put/del/run/postFile/upload`
 - `lib/period.js` (Zeitraum-Wahl, Kalender-Abschnitte; Gegenstück zu `api/period.go`) · `lib/format.js` (bytes, speed, date, ago …) · `lib/live.svelte.js` (`/api/live` alle 2 s) · `lib/layout.svelte.js` · `lib/pick.js` · `lib/exitstate.js`
 - **Seiten:** `Overview` · `Users`, `UserDetail` · `Servers` · `Network` (Übersicht/Aufbau/Zugriff) · `Proxy` (Ausgänge, Limits, Gruppen, Proxy-Server)
-  · `IPLists` · `DNS` · `Stats` · `Health` (Zustand, Updates, Ereignisse) · `Effective` · `Settings` · `Account` · `Plans` · `Login`
+  · `IPLists` · `DNS` · `Stats` · `Health` (Zustand, Updates, Ereignisse) · `Effective` · `Backup` (Sicherung) · `Settings` (Hülle; Seiten in `pages/settings/`: `All`, `General`, `Security`, `DNSSettings`, `Notify`, `Admins`, `Account`) · `Plans` · `Login`
 - **Große Seiten** haben Abschnittsmarken `// ---------- … ----------` im Skript und `{#if tab === '…'}` im Markup:
-  - `DNS.svelte`: Übersicht, Protokoll, Filterprofile, SmartDNS, SmartDNS-Statistik, Blocklisten, Blocklisten durchsuchen, Einstellungen
+  - `DNS.svelte`: Übersicht, Protokoll, Filterprofile, SmartDNS, SmartDNS-Statistik, Blocklisten, Blocklisten durchsuchen
   - `Proxy.svelte`: Übersicht, Prüfen, Ausgang Ping/Speedtest, Ausgänge, Limits, Gruppen, Proxy-Server
-  - `Settings.svelte`: Allgemein, Sicherheit, Benachrichtigungen, Sicherung, Administratoren
-- **Bausteine:** `Chart` (alle Grafiken, `grain` = Kalender-Balken) · `PeriodPicker` (Zeitraum-Wahl, gespeichert als layout `period:<id>`) · `TrafficChart` · `Board` (anordenbare Fenster) · `Modal`, `Confirm`, `Info`, `Fold`, `Picker`
+- **Formulare:** `SettingsCard` + `Setting` (Zeile: links Name und Erklärung, rechts Feld) + eine `SaveBar` je Seite, `lib/form.svelte.js` (Änderungen merken) · `Switch` · `Confirmed` (Panel-Passwort/2FA) · `Loading`
+- **Bausteine:** `PageHead` (Seitenkopf) · `Chart` (alle Grafiken, `grain` = Kalender-Balken) · `PeriodPicker` (Zeitraum-Wahl, gespeichert als layout `period:<id>`) · `TrafficChart` · `Board` (anordenbare Fenster) · `Modal`, `Confirm`, `Info`, `Fold`, `Picker`
   · `TopologyMap`, `BuildMap` (Netzwerkkarten) · `RouteRules`, `PeerRoutes` · `DNSExternal`, `DNSLive`, `DNSListBrowser`
-  · `SmartLive`, `SmartStats` · `ExitLive`, `ExitTraffic` (beide mit `exit` = ein Ausgang), `ExitDetail`, `ServerDetail`, `CompareTable` (Vergleich heute/Woche/Monat/Jahr; Statistik → Server/Ausgänge) · `PanelUpdate`, `UpdatesPanel`, `RestorePoints` · `AlarmsPanel` · `NetAccess` · `StatTile` (Kennzahl mit Verlauf), `Donut` (beide DNS-Übersicht)
+  · `SmartLive`, `SmartStats` · `ExitLive`, `ExitTraffic` (beide mit `exit` = ein Ausgang), `ExitDetail`, `ServerDetail`, `CompareTable` (Vergleich heute/Woche/Monat/Jahr; Statistik → Server/Ausgänge) · `PanelUpdate`, `UpdatesPanel`, `RestorePoints`, `RemoteBackup` · `AlarmsPanel` · `NetAccess` · `StatTile` (Kennzahl mit Verlauf), `Donut` (beide DNS-Übersicht)
+
+### Gestaltungsregeln (bitte einhalten)
+
+- **Titel** kommt aus `lib/nav.js` – `PageHead` bekommt nur `subtitle` (ein Satz) und Aktionen, keine zweite Überschrift darunter.
+- **Karten:** `card-head` mit `h3` ohne Symbol; Erklärungen als `Info` („i“), nicht als Textblock.
+- **Knöpfe:** Anlegen = „X anlegen“ mit Plus, primär, im Seitenkopf. „Hinzufügen“ nur, um Vorhandenes in eine Liste zu nehmen.
+  Speichern = „Speichern“. Löschen in Listen = `btn sm icon ghost danger` mit Papierkorb.
+- **An/aus** ist immer ein `Switch`, Häkchen nur für Mehrfachauswahl (`.checklist`), wenige feste Werte = `.segmented`.
+- **Einstellungsseiten** speichern gesammelt über die `SaveBar`; Schalter auf Betriebsseiten wirken sofort (mit Meldung).
+- **Zustände:** `badge` ok/warn/bad/muted, Texte „an“/„aus“. Laden = `Loading`. Breite von Formularseiten = `.narrow`.
+- Adressen geändert? `MOVED` ergänzen und Verweise im Backend (`attention.go`, `effective.go`) anpassen.
 
 ## Bauen, Testen, Ausführen
 

@@ -492,7 +492,7 @@
 <!-- Wo hakt es? -->
 <div class="issues">
   {#if !topo.issues.length}
-    <div class="card row ok-line"><Icon name="check" size={16} /> <span>{loaded ? 'Keine Störungen – alle Server, Ausgänge und Regeln arbeiten.' : 'Lädt …'}</span></div>
+    <div class="card row ok-line"><Icon name="check" size={16} /> <span>{loaded ? 'Keine Störungen – alle Server, Ausgänge und Regeln arbeiten.' : 'Lade …'}</span></div>
   {:else}
     <Fold id="net-issues" icon="alert" tone={topo.issues.some((i) => i.level === 'bad') ? 'bad' : 'warn'} title={topo.issues.length === 1 ? 'Eine Auffälligkeit' : `${topo.issues.length} Auffälligkeiten`}>
       <div class="ilist">
@@ -511,14 +511,14 @@
 <div class="card">
   <div class="card-head">
     <div>
-      <h2>Karte <Info title="Bedienung der Karte">
+      <h3>Karte <Info title="Bedienung der Karte">
         <ul>
           <li>Anklicken zeigt den Weg vom Gerät über den Server zum Ausgang.</li>
           <li>Gerät, Nutzer oder Server auf eine Gruppe ziehen = Ausgang zuweisen (legt eine Ziel-Regel an).</li>
           <li>WireGuard-Gerät auf ein anderes desselben Servers ziehen = Zugriff erlauben oder entziehen.</li>
           <li>Ausgang (in einer Gruppe oder rechts) auf einen anderen Ausgang ziehen = darüber verbinden (Kaskade); auf „Direkt“ ziehen = wieder ohne Vorgänger.</li>
         </ul>
-      </Info></h2>
+      </Info></h3>
     </div>
     <div class="row wrap" style="gap:10px;justify-content:flex-end">
       <SearchInput bind:value={tq} placeholder="Nutzer, Gerät, Dienst, Server …" width="250px" />

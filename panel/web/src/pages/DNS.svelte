@@ -19,6 +19,7 @@
   import Chart from '../components/Chart.svelte';
   import StatTile from '../components/StatTile.svelte';
   import Donut from '../components/Donut.svelte';
+  import { srvName as dnsName, srvHost } from '../lib/dns.js';
   import SmartStats, { spark } from '../components/SmartStats.svelte';
 
   let { tab = 'overview' } = $props();
@@ -39,8 +40,15 @@
     ['lists', 'Blocklisten', 'filter'],
     ['smart', 'SmartDNS', 'route'],
     ['external', 'Ohne VPN', 'globe'],
-    ['settings', 'Einstellungen', 'settings'],
   ];
+  const SUB = {
+    overview: 'Anfragen der Geräte: beantwortet, gesperrt, aus dem Speicher',
+    log: 'Jede Anfrage mit Gerät, Domain und Ergebnis',
+    profiles: 'Was für welche Geräte gesperrt oder freigegeben ist',
+    lists: 'Sperr- und Freigabelisten für die Filterprofile',
+    smart: 'Einzelne Dienste, z. B. Streaming, über einen Ausgang leiten',
+    external: 'Panel-DNS für Geräte ohne VPN: Router, Fernseher, Handys mit DoH oder DoT',
+  };
   // unbekannter Tab in der Adresse → erster Tab statt leerer Seite
   $effect(() => {
     if (!TABS.some((t) => t[0] === tab)) go('/dns');
@@ -51,6 +59,7 @@
   const srvById = $derived(Object.fromEntries(d.choices.servers.map((s) => [s.id, s])));
   const groupById = $derived(Object.fromEntries(d.choices.groups.map((g) => [g.id, g])));
   const dnsPeers = $derived(d.choices.peers.filter((p) => p.protocol === 'wireguard' || p.protocol === 'openvpn'));
+  const srvName = (a) => dnsName(a, d.unbound?.groups);
   const VIA = { dns: 'Port 53 (Server-IP)', doh: 'DoH-Link (mit Kennung)', dot: 'DoT (mit Kennung)', 'doh-addr': 'DoH ohne Kennung', 'dot-addr': 'DoT ohne Kennung' };
   const extById = $derived(Object.fromEntries((d.ext || []).map((c) => [c.id, c])));
   const peerLabel = (id) => {
@@ -526,152 +535,20 @@
     return () => clearInterval(t);
   });
 
-  // ---------- Einstellungen ----------
-  let sf = $state(null);
-  $effect(() => {
-    if (loaded && !sf)
-      sf = {
-        enabled: d.settings.enabled === '1',
-        upstream: d.settings.upstream,
-        log_days: Number(d.settings.log_days),
-        cache_size: Number(d.settings.cache_size ?? 50000),
-        ttl_min: Number(d.settings.ttl_min || 0),
-        ttl_max: Number(d.settings.ttl_max || 86400),
-        nocache: d.settings.nocache || '',
-        strategy: d.settings.strategy || 'order',
-        resolver: d.settings.resolver || 'upstream',
-        auto: d.settings.auto === '1',
-        auto_hours: Number(d.settings.auto_hours || 24),
-        auto_count: Number(d.settings.auto_count || 2),
-      };
-  });
-  const STRATEGY = [
-    ['order', 'Reihenfolge', 'Der erste Server antwortet; die weiteren nur, wenn er ausfällt.'],
-    ['fastest', 'Schnellster', 'Zuerst der Server mit der besten gemessenen Antwortzeit (wird laufend gemessen).'],
-    ['roundrobin', 'Reihum (Round Robin)', 'Anfragen gleichmäßig verteilen – keiner der Anbieter sieht alles. Deutlich langsamere Server setzen aus.'],
-    ['parallel', 'Parallel', 'An bis zu drei Server gleichzeitig, die erste Antwort gilt – am schnellsten, mehr Last.'],
-  ];
-  const TTLS = [
-    [0, 'wie vom Server'],
-    [30, '30 Sekunden'],
-    [60, '1 Minute'],
-    [300, '5 Minuten'],
-    [600, '10 Minuten'],
-    [1800, '30 Minuten'],
-    [3600, '1 Stunde'],
-    [21600, '6 Stunden'],
-    [86400, '1 Tag'],
-  ];
-  const CACHES = [
-    [0, 'aus'],
-    [5000, '5 000 Antworten'],
-    [20000, '20 000 Antworten'],
-    [50000, '50 000 Antworten'],
-    [100000, '100 000 Antworten'],
-    [250000, '250 000 Antworten'],
-  ];
-  // DNS-Speedtest
-  let speed = $state(null);
-  let speedBusy = $state(false);
-  async function runSpeed() {
-    speedBusy = true;
-    const r = await run(() => post('/dns/speedtest', {}));
-    speedBusy = false;
-    if (r) speed = r.results;
-  }
-  // Liste der Server für Speedtest und automatische Wahl
-  const cands = $derived(
-    (d.settings.candidates || '')
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((l) => {
-        const i = l.indexOf(' ');
-        return i < 0 ? { addr: l, name: l } : { addr: l.slice(0, i), name: l.slice(i + 1) };
-      }),
-  );
-  const candSet = $derived(new Set(cands.map((c) => c.addr)));
-  let newCand = $state({ addr: '', name: '' });
-  async function saveCands(list, msg) {
-    const text = list.map((c) => `${c.addr} ${c.name}`).join('\n');
-    if (await run(() => put('/dns/settings', { candidates: text }), msg)) {
-      await load();
-      return true;
-    }
-    return false;
-  }
-  async function addCand() {
-    const addr = newCand.addr.trim();
-    if (!addr) return;
-    if (await saveCands([...cands, { addr, name: newCand.name.trim() || addr }], 'Server hinzugefügt')) newCand = { addr: '', name: '' };
-  }
-  async function dropCand(addr) {
-    if ((await saveCands(cands.filter((c) => c.addr !== addr), 'Server entfernt')) && speed) speed = speed.filter((x) => x.addr !== addr || x.current);
-  }
-  async function resetCands() {
-    if (!(await confirmDialog({ title: 'Liste zurücksetzen?', text: 'Die eingebaute Liste bekannter DNS-Server wird wiederhergestellt.', ok: 'Zurücksetzen' }))) return;
-    if (await run(() => put('/dns/settings', { candidates: '' }), 'Liste zurückgesetzt')) load();
-  }
-  const isLocal = (a) => a.startsWith('127.') || a.startsWith('[::1]');
-  const KNOWN_DNS = { '127.0.0.1:5335': 'Unbound', '1.1.1.1': 'Cloudflare', '1.0.0.1': 'Cloudflare', '8.8.8.8': 'Google', '8.8.4.4': 'Google', '9.9.9.9': 'Quad9', '149.112.112.112': 'Quad9', '94.140.14.140': 'AdGuard', '208.67.222.222': 'OpenDNS', '76.76.2.0': 'Control D', '185.222.222.222': 'DNS.SB' };
-  const srvHost = (a) => a.replace(/:53$/, '');
-  const ubgNames = $derived(Object.fromEntries((d.unbound?.groups || []).map((g) => [g.addr, `Unbound · ${g.name}`])));
-  const srvName = (a) => ubgNames[a] || KNOWN_DNS[srvHost(a)] || srvHost(a);
-  // automatische Wahl
-  let autoBusy = $state(false);
-  async function autoNow() {
-    autoBusy = true;
-    const r = await run(() => post('/dns/auto', {}));
-    autoBusy = false;
-    if (r) {
-      await load();
-      sf = null;
-    }
-  }
-  const HOURS = [
-    [1, 'stündlich'],
-    [6, 'alle 6 Stunden'],
-    [12, 'alle 12 Stunden'],
-    [24, 'täglich'],
-    [72, 'alle 3 Tage'],
-    [168, 'wöchentlich'],
-  ];
-  function useServers(n) {
-    sf.upstream = speed
-      .filter((x) => x.ok)
-      .slice(0, n)
-      .map((x) => x.addr)
-      .join(', ');
-  }
-  async function saveSettings() {
-    const body = $state.snapshot(sf);
-    body.log_days = Number(body.log_days) || 0;
-    for (const k of ['cache_size', 'ttl_min', 'ttl_max']) body[k] = Number(body[k]) || 0;
-    if (body.log_days === 0 && Number(d.settings.log_days) > 0) {
-      if (!(await confirmDialog({ title: 'Protokoll abschalten?', text: 'Das vorhandene DNS-Protokoll wird gelöscht.', ok: 'Abschalten', danger: true }))) return;
-    }
-    if (await run(() => put('/dns/settings', body), 'DNS-Einstellungen gespeichert')) load();
-  }
 </script>
 
-<PageHead title={tab === 'overview' ? 'DNS' : `DNS · ${TABS.find((t) => t[0] === tab)?.[1]}`} subtitle="Eigener DNS für WireGuard- und OpenVPN-Geräte">
+<PageHead subtitle={SUB[tab]}>
   {#if tab === 'profiles'}<button class="btn primary" onclick={() => openProfile()}><Icon name="plus" size={16} /> Profil anlegen</button>{/if}
   {#if tab === 'lists'}<button class="btn primary" onclick={() => openList()}><Icon name="plus" size={16} /> Liste anlegen</button>{/if}
   {#if tab === 'smart'}<button class="btn primary" onclick={() => openSmart()} disabled={!groupOpts.length}><Icon name="plus" size={16} /> Profil anlegen</button>{/if}
 </PageHead>
-
-<div class="tabs pagetabs">
-  {#each TABS as [id, label, icon]}
-    <button class:active={tab === id} onclick={() => go(id === 'overview' ? '/dns' : `/dns/${id}`)}><Icon name={icon} size={14} /> {label}</button>
-  {/each}
-</div>
 
 {#if d.error}<div class="notice bad" style="margin-bottom:16px"><Icon name="alert" /><span>{d.error}</span></div>{/if}
 
 {#if loaded && d.settings.enabled !== '1'}
   <div class="notice warn" style="margin-bottom:16px">
     <Icon name="alert" />
-    <span>Der Panel-DNS ist ausgeschaltet – Geräte fragen ihre eingetragenen DNS-Server direkt (Filter und Protokoll wirken nicht). <a href="#/dns/settings">Einschalten</a></span>
+    <span>Der Panel-DNS ist ausgeschaltet – Geräte fragen ihre eingetragenen DNS-Server direkt (Filter und Protokoll wirken nicht). <a href="#/settings/dns">Einschalten</a></span>
   </div>
 {/if}
 
@@ -794,7 +671,7 @@
     <div class="card card-pad"><div class="muted tiny">Aus dem Speicher</div><div class="kpi">{pct(stats.cached, stats.total)} %</div></div>
   {/snippet}
   {#snippet w_avgms()}
-    <StatTile label="Ø Antwortzeit" value={fmtNum(Math.round(stats.avg_ms))} unit="ms" sub="{pct(stats.cached, stats.total)} % aus dem Speicher" icon="clock" tone="warn" points={bars.map((b) => b.ms)} href="#/dns/settings" />
+    <StatTile label="Ø Antwortzeit" value={fmtNum(Math.round(stats.avg_ms))} unit="ms" sub="{pct(stats.cached, stats.total)} % aus dem Speicher" icon="clock" tone="warn" points={bars.map((b) => b.ms)} href="#/settings/dns" />
   {/snippet}
   {#snippet w_chart()}
     <Chart id="dns-verlauf" title="Anfragen" sub={hours <= 24 ? 'je Stunde' : `je ${step / 3600} Stunden`} series={CHART} points={bars} kinds={['bars', 'area', 'line']} bucket={step * 1000} from={bars[0]?.ts || 0} to={bars.length ? bars[bars.length - 1].ts + step * 1000 : 0} height={210} stack legend="sum">
@@ -879,7 +756,7 @@
     <div class="card">
       <div class="card-head">
         <h3>DNS-Server <Info title="DNS-Server im Zeitraum" text="Welcher DNS-Server die nicht zwischengespeicherten Anfragen beantwortet hat (aus dem Protokoll), mit mittlerer Antwortzeit. Gesperrte und gespeicherte Antworten fragen keinen Server. Fällt ein Server zu oft aus, pausiert er: Er wird dann nur noch als letzter gefragt, im Hintergrund nachgemessen und kehrt von selbst zurück." /></h3>
-        <button class="btn sm" onclick={() => go('/dns/settings')}><Icon name="settings" size={14} /> Einstellen</button>
+        <button class="btn sm" onclick={() => go('/settings/dns')}><Icon name="settings" size={14} /> Einstellen</button>
       </div>
       {#if paused.length}
         <div style="padding:0 14px 10px">
@@ -1112,10 +989,10 @@
 
   <div class="card" style="margin-top:14px">
     <div class="card-head">
-      <h2>
-        <Icon name="laptop" size={16} /> Weiterleitung für Geräte ohne VPN
+      <h3>
+        Weiterleitung für Geräte ohne VPN
         <Info title="SmartDNS-Proxy" text="Für SmartDNS-Domains antwortet der Panel-DNS Geräten ohne VPN mit der Adresse des Servers. nginx reicht diese HTTPS-Verbindungen (Port 443) an den Proxy, der sie über die Ausgangsgruppe weiterleitet. Zahlen seit dem Start des Dienstes." />
-      </h2>
+      </h3>
       <span class="badge {smartState.running ? 'ok' : ''}">{smartState.running ? 'läuft' : d.dry_run ? 'Testmodus' : 'aus'}</span>
     </div>
     <div class="card-pad stack" style="gap:8px">
@@ -1124,7 +1001,7 @@
       </div>
       {#if smartState.domains && !smartState.target4}<div class="notice warn small"><Icon name="alert" size={16} /><span>Die öffentliche IPv4 des Servers ist unbekannt (Einstellung „Server-Adresse“) – SmartDNS antwortet Geräten ohne VPN dann mit den echten Adressen.</span></div>{/if}
       <div class="row" style="gap:6px">
-        <label class="switch small"><input type="checkbox" checked={d.settings.smart_grant !== '0'} onchange={(ev) => setSmartGrant(ev.currentTarget.checked)} /><span class="track"></span> Proxy-Freigabe über SmartDNS-Antworten</label>
+        <label class="switch small" data-setting="dns_smart_grant"><input type="checkbox" checked={d.settings.smart_grant !== '0'} onchange={(ev) => setSmartGrant(ev.currentTarget.checked)} /><span class="track"></span> Proxy-Freigabe über SmartDNS-Antworten</label>
         <Info title="Proxy-Freigabe über SmartDNS-Antworten" text="Bekommt eine Adresse per SmartDNS (auch über DoH/DoT mit Kennung) die Serveradresse für einen Namen, darf sie den Proxy für genau diesen Namen 30 Minuten nutzen – jede neue Antwort verlängert das, bei IPv6 gilt es für das ganze /64-Netz. Aus: Nur freigegebene Adressen und VPN-Geräte dürfen den Proxy nutzen; Geräte, die nur über DoH/DoT mit Kennung kommen, laden SmartDNS-Seiten dann nicht mehr." />
       </div>
       {#if d.settings.public !== '1' && d.settings.tls !== '1'}<div class="tiny muted">Für Geräte ohne VPN wirkt SmartDNS erst, wenn unter <a href="#/dns/external">Ohne VPN</a> „DNS von außen“ oder DoH/DoT an ist. VPN-Geräte nutzen es ohnehin über die Ziel-Regeln.</div>{/if}
@@ -1263,7 +1140,7 @@
           <button class="btn sm" onclick={() => browse(l)} title="Domains der Liste durchsuchen, herausnehmen oder ergänzen"><Icon name="search" size={15} /> Durchsuchen</button>
           <button class="btn sm ghost" onclick={() => openList(l)}><Icon name="edit" size={15} /> Bearbeiten</button>
           <button class="btn sm ghost" onclick={() => toggleDNSList(l)}><Icon name="power" size={15} /> {l.enabled ? 'Deaktivieren' : 'Aktivieren'}</button>
-          {#if l.url}<button class="btn sm ghost" onclick={() => refreshList(l)} disabled={busy === l.id}><Icon name="refresh" size={15} /> {busy === l.id ? 'Lädt …' : 'Neu laden'}</button>{/if}
+          {#if l.url}<button class="btn sm ghost" onclick={() => refreshList(l)} disabled={busy === l.id}><Icon name="refresh" size={15} /> {busy === l.id ? 'Lade …' : 'Neu laden'}</button>{/if}
           <span class="grow"></span>
           <button class="btn sm icon ghost danger" title="Löschen" onclick={() => removeList(l)}><Icon name="trash" size={15} /></button>
         </div>
@@ -1294,197 +1171,6 @@
         </div>
       {/each}
     </div>
-  </div>
-{:else if tab === 'settings' && sf}
-  <div class="card card-pad stack" style="max-width:760px">
-    <div class="row" style="gap:6px">
-      <label class="switch"><input type="checkbox" bind:checked={sf.enabled} /><span class="track"></span> Panel-DNS für WireGuard- und OpenVPN-Geräte</label>
-      <Info title="Panel-DNS">
-        <p>DNS-Anfragen dieser Geräte gehen an das Panel – egal, welchen DNS-Server das Gerät eingetragen hat. Configs mit DNS „auto“ (Vorgabe) nennen die Tunneladresse des Servers.</p>
-        <p>Bei bestehenden Geräten mit eigenem DNS-Eintrag (z. B. 1.1.1.1) schalten Browser gern auf verschlüsseltes DNS um – dann die Config neu herunterladen bzw. den DNS des Servers auf „auto“ stellen.</p>
-      </Info>
-    </div>
-    <div class="field">
-      <span class="label"
-        >Auflösung <Info title="Wer löst die Namen auf?" wide>
-          <p><b>Öffentliche DNS-Server</b> (z. B. Cloudflare, Quad9): schnell, weil sie fast alles schon im Speicher haben – der Anbieter sieht aber alle Namen, die der Server nachfragt.</p>
-          <p><b>Unbound</b> läuft auf dem Server selbst und fragt die zuständigen Nameserver direkt (rekursiv, mit DNSSEC-Prüfung). Kein Anbieter sieht die Anfragen gesammelt; der erste Abruf eines Namens dauert etwas länger, danach antwortet der Speicher. Die DNS-Server unten springen ein, falls Unbound nicht antwortet.</p>
-          <p><b>Geräte mit Ausgangsgruppe</b> (ganzer Verkehr oder Ziel-Regel) bekommen mit Unbound je Gruppe eine eigene Instanz. Sie fragt die Nameserver <b>über den Ausgang der Gruppe</b> – so passen die Antworten zum Land des Ausgangs, und kein DNS verlässt den Server direkt. Ein Kill-Switch verwirft alles, was nicht über den Ausgang ginge. Antwortet die Instanz nicht, springen die DNS-Server der Gruppe ein (ebenfalls über den Ausgang).</p>
-        </Info></span
-      >
-      <div class="segmented">
-        <button class:active={sf.resolver === 'upstream'} onclick={() => (sf.resolver = 'upstream')}>Öffentliche DNS-Server</button>
-        <button class:active={sf.resolver === 'unbound'} onclick={() => (sf.resolver = 'unbound')}>Unbound (selbst auflösen)</button>
-      </div>
-      {#if sf.resolver === 'unbound' && !d.unbound_installed}
-        <div class="notice warn small" style="margin-top:6px"><Icon name="alert" size={16} /><span>Unbound ist auf dem Server nicht installiert. Das Setup-Script installiert das Paket „unbound“ – bis dahin fragt das Panel die DNS-Server unten.</span></div>
-      {:else if sf.resolver === 'unbound' && d.unbound?.on && !d.unbound.ok}
-        <div class="notice bad small" style="margin-top:6px"><Icon name="alert" size={16} /><span><b>Unbound ausgefallen.</b> {d.unbound.why}</span></div>
-      {:else if sf.resolver === 'unbound' && d.unbound?.on && d.unbound.ok && !d.dry_run}
-        <div class="tiny ok-text" style="margin-top:6px">Unbound antwortet{d.unbound.ms ? ` (${d.unbound.ms} ms)` : ''}.</div>
-      {/if}
-      {#if sf.resolver === 'unbound' && d.unbound?.groups?.length}
-        <div class="ubg">
-          <div class="tiny muted">Unbound je Ausgangsgruppe (Anfragen laufen über den Ausgang):</div>
-          {#each d.unbound.groups as g}
-            <div class="row small" style="gap:6px" title={g.addr}>
-              {#if g.ok}<Icon name="check" size={13} /><span>{g.name}</span><span class="tiny muted">{g.ms ? `${g.ms} ms` : ''}</span>
-              {:else}<Icon name="alert" size={13} /><span class="bad-text">{g.name}:</span><span class="tiny">{g.why}</span>{/if}
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
-    <div class="field">
-      <label for="dns-up">{sf.resolver === 'unbound' ? 'Ersatz-DNS-Server (falls Unbound nicht antwortet)' : 'DNS-Server für die Auflösung'} <Info title="DNS-Server" text="Fragt das Panel für Namen ohne Ziel-Regel. Für Ziel-Regeln gelten die DNS-Server der Ausgangsgruppe. Die automatische Wahl (unten) kann diese Liste selbst anpassen." /></label>
-      <input id="dns-up" class="input mono" bind:value={sf.upstream} placeholder="1.1.1.1, 9.9.9.9" />
-    </div>
-    <div class="field">
-      <label for="dns-days">Protokoll aufbewahren <Info title="Protokoll" text="Jede Anfrage mit Gerät, Domain und Ergebnis. Ältere Einträge löscht der Server stündlich." /></label>
-      <select id="dns-days" class="input" style="width:auto" bind:value={sf.log_days}>
-        <option value={0}>nicht protokollieren</option>
-        {#each [1, 3, 7, 14, 30, 90] as n}<option value={n}>{n} {n === 1 ? 'Tag' : 'Tage'}</option>{/each}
-        {#if ![0, 1, 3, 7, 14, 30, 90].includes(Number(sf.log_days))}<option value={sf.log_days}>{sf.log_days} Tage</option>{/if}
-      </select>
-    </div>
-    <div class="field">
-      <span class="label"
-        >Verteilung auf die DNS-Server <Info title="Verteilung" wide>
-          <ul>{#each STRATEGY as [, l, t]}<li><b>{l}:</b> {t}</li>{/each}</ul>
-          <p>Gilt auch für die DNS-Server der Ausgangsgruppen.</p>
-          <p>Fällt ein Server zu oft aus, pausiert er bei jeder Verteilung und kommt nur noch als letzter dran. Nachgemessen wird im Hintergrund, darauf wartet kein Gerät.</p>
-        </Info></span
-      >
-      <div class="segmented">
-        {#each STRATEGY as [k, l, t]}<button class:active={sf.strategy === k} title={t} onclick={() => (sf.strategy = k)}>{l}</button>{/each}
-      </div>
-      {#if d.upstreams?.length}
-        <div class="tiny muted" style="margin-top:6px">
-          Gemessen seit dem Start:
-          {#each d.upstreams as u, i}{i ? ' · ' : ' '}<span class="mono">{srvName(u.server)}</span>{u.via ? ` (über „${u.via}“)` : ''} {u.ms} ms{u.fail ? ` (${u.fail} Ausfälle)` : ''}{/each}
-        </div>
-      {/if}
-    </div>
-    <h4 class="sub-h">Zwischenspeicher</h4>
-    <div class="grid cols-3">
-      <div class="field">
-        <label for="dns-cs">Größe <Info title="Größe" text="So viele Antworten merkt sich das Panel (eine Antwort ≈ 0,2–0,5 KB Arbeitsspeicher). 0 = aus – jede Anfrage geht an die DNS-Server." /></label>
-        <select id="dns-cs" class="input" bind:value={sf.cache_size}>
-          {#each CACHES as [v, l]}<option value={v}>{l}</option>{/each}
-          {#if !CACHES.some((c) => c[0] === Number(sf.cache_size))}<option value={sf.cache_size}>{sf.cache_size} Antworten</option>{/if}
-        </select>
-      </div>
-      <div class="field">
-        <label for="dns-tmin">Mindestens merken <Info title="Mindestdauer" text="Manche Dienste geben sehr kurze Gültigkeiten an (z. B. 20 s). Eine Mindestdauer spart Anfragen, kann bei Umzügen aber kurz veraltete Adressen liefern." /></label>
-        <select id="dns-tmin" class="input" bind:value={sf.ttl_min} disabled={!Number(sf.cache_size)}>
-          {#each TTLS.slice(0, 6) as [v, l]}<option value={v}>{l}</option>{/each}
-          {#if !TTLS.some((t) => t[0] === Number(sf.ttl_min))}<option value={sf.ttl_min}>{sf.ttl_min} s</option>{/if}
-        </select>
-      </div>
-      <div class="field">
-        <label for="dns-tmax">Höchstens merken <Info title="Höchstdauer" text="Auch wenn ein Server längere Gültigkeiten angibt, fragt das Panel spätestens nach dieser Zeit neu." /></label>
-        <select id="dns-tmax" class="input" bind:value={sf.ttl_max} disabled={!Number(sf.cache_size)}>
-          {#each TTLS.slice(2) as [v, l]}<option value={v}>{l}</option>{/each}
-          {#if !TTLS.some((t) => t[0] === Number(sf.ttl_max))}<option value={sf.ttl_max}>{sf.ttl_max} s</option>{/if}
-        </select>
-      </div>
-    </div>
-    <div class="field">
-      <label for="dns-nc">Nie zwischenspeichern <Info title="Ohne Zwischenspeicher" text="Diese Domains (mit Unterdomains) fragt das Panel jedes Mal neu – z. B. DynDNS-Namen oder Lastverteiler. Eine pro Zeile." /></label>
-      <textarea id="dns-nc" class="input mono" rows="3" bind:value={sf.nocache} placeholder="meinname.ddns.net"></textarea>
-    </div>
-    <div><button class="btn primary" onclick={saveSettings}>Speichern</button></div>
-  </div>
-
-  <div class="card" style="max-width:760px;margin-top:14px">
-    <div class="card-head">
-      <h3>
-        DNS-Speedtest
-        <Info title="DNS-Speedtest" wide>
-          <p>Misst vom Server aus (nicht über Ausgangsgruppen) die eingestellten und bekannte öffentliche DNS-Server:</p>
-          <ul>
-            <li><b>Bekannte Namen:</b> Median über 24 Anfragen nach beliebten Domains – meist aus dem Speicher des Anbieters, also vor allem die Wegzeit.</li>
-            <li><b>Neue Namen:</b> zufällige Unterdomains, die der Anbieter erst selbst nachfragen muss.</li>
-          </ul>
-          <p>Das Panel speichert Antworten selbst zwischen – nach dem ersten Abruf zählt vor allem, wie schnell und zuverlässig neue Namen kommen.</p>
-          <p><b>Unbound</b> (eigener rekursiver Resolver) fragt ohne Anbieter direkt die zuständigen Server: mehr Privatsphäre, aber der erste Abruf eines Namens dauert länger. Läuft Unbound z. B. auf 127.0.0.1:5335, rechts als weiteren Server eintragen, testen und oben als DNS-Server übernehmen.</p>
-        </Info>
-      </h3>
-      <button class="btn" onclick={runSpeed} disabled={speedBusy}><Icon name="gauge" size={15} /> {speedBusy ? 'Misst … (bis ~20 s)' : 'Testen'}</button>
-    </div>
-    <div class="card-pad stack" style="gap:8px;padding-top:0">
-      <div class="small"><strong>Getestete Server</strong> <span class="muted">({cands.length}{d.settings.candidates_custom ? ', eigene Liste' : ', eingebaute Liste'})</span> <Info title="Liste" text="Diese Server misst der Speedtest und aus ihnen wählt die Automatik. Die eingestellten DNS-Server und Unbound (falls installiert) werden immer mitgemessen." /></div>
-      <div class="cands">
-        {#each cands as c (c.addr)}
-          <span class="chip" title={c.addr}>{c.name}{#if c.name !== c.addr}&nbsp;<span class="mono tiny muted">{c.addr}</span>{/if}<button type="button" title="Aus der Liste entfernen" onclick={() => dropCand(c.addr)} disabled={cands.length < 2}><Icon name="x" size={12} /></button></span>
-        {/each}
-      </div>
-      <div class="row wrap" style="gap:8px">
-        <input class="input mono" style="width:180px" bind:value={newCand.addr} placeholder="IP, z. B. 9.9.9.10" onkeydown={(e) => e.key === 'Enter' && addCand()} />
-        <input class="input" style="width:180px" bind:value={newCand.name} placeholder="Name (optional)" onkeydown={(e) => e.key === 'Enter' && addCand()} />
-        <button class="btn sm" onclick={addCand} disabled={!newCand.addr.trim()}><Icon name="plus" size={14} /> Hinzufügen</button>
-        {#if d.settings.candidates_custom}<button class="btn sm ghost" onclick={resetCands}>Eingebaute Liste</button>{/if}
-      </div>
-    </div>
-    {#if speed}
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Server</th><th class="right">Bekannte Namen</th><th class="right">Neue Namen</th><th class="right">Antworten</th><th></th></tr></thead>
-          <tbody>
-            {#each speed as x, i}
-              <tr class:best={i < 2 && x.ok}>
-                <td>
-                  <span class="strong">{x.name}</span> <span class="mono tiny muted">{x.addr}</span>
-                  {#if x.current}<span class="badge accent">eingestellt</span>{/if}
-                  {#if x.note}<div class="tiny muted">{x.note}</div>{/if}
-                </td>
-                <td class="right">{x.ok ? `${x.median} ms` : '–'}</td>
-                <td class="right">{x.ok ? `${x.uncached} ms` : '–'}</td>
-                <td class="right" class:bad-text={x.ok < x.total}>{x.ok ? `${x.ok}/${x.total}` : 'keine'}</td>
-                <td class="right">{#if candSet.has(x.addr) && !isLocal(x.addr)}<button class="btn sm icon ghost" title="Aus der Liste entfernen" onclick={() => dropCand(x.addr)}><Icon name="trash" size={13} /></button>{/if}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-      <div class="row card-pad" style="gap:8px">
-        <span class="small muted grow">Oben stehen die schnellsten. „Übernehmen“ trägt sie oben als DNS-Server ein – danach speichern.</span>
-        <button class="btn sm" onclick={() => useServers(2)}>Die 2 schnellsten übernehmen</button>
-        <button class="btn sm" onclick={() => useServers(3)}>Die 3 schnellsten</button>
-      </div>
-    {:else}
-      <div class="card-pad muted small" style="padding-top:0">Noch nicht gemessen.</div>
-    {/if}
-  </div>
-
-  <div class="card card-pad stack" style="max-width:760px;margin-top:14px">
-    <div class="row" style="gap:6px">
-      <label class="switch"><input type="checkbox" bind:checked={sf.auto} /><span class="track"></span> Schnellste DNS-Server automatisch wählen</label>
-      <Info title="Automatische Wahl" wide>
-        <p>Der Server misst regelmäßig alle Server der Liste (wie der Speedtest) und trägt die schnellsten als DNS-Server ein.</p>
-        <p>Gewechselt wird nur, wenn die neue Auswahl mindestens 15 % schneller ist oder ein eingestellter Server nicht zuverlässig antwortet – kleine Messschwankungen führen nicht zu ständigem Umschalten. Jeder Wechsel steht im Ereignisprotokoll.</p>
-        <p>Mit Unbound gilt die Wahl für die Ersatz-Server.</p>
-      </Info>
-    </div>
-    <div class="row wrap" style="gap:10px">
-      <select class="input" style="width:auto" bind:value={sf.auto_hours} disabled={!sf.auto}>
-        {#each HOURS as [v, l]}<option value={v}>{l} prüfen</option>{/each}
-      </select>
-      <select class="input" style="width:auto" bind:value={sf.auto_count} disabled={!sf.auto}>
-        {#each [1, 2, 3, 4] as n}<option value={n}>die {n === 1 ? 'schnellste' : `${n} schnellsten`} übernehmen</option>{/each}
-      </select>
-      <button class="btn" onclick={saveSettings}>Speichern</button>
-      <button class="btn ghost" onclick={autoNow} disabled={autoBusy}><Icon name="refresh" size={14} /> {autoBusy ? 'Misst …' : 'Jetzt prüfen'}</button>
-    </div>
-    {#if d.auto_last}
-      {@const a = d.auto_last}
-      <div class="notice {a.changed ? 'okn' : ''} small">
-        <Icon name={a.changed ? 'check' : 'info'} size={16} />
-        <span
-          >Zuletzt {when(a.at)}: {a.reason}{#if a.chosen?.length}&nbsp;– {a.changed ? 'jetzt' : 'beste'}: <span class="mono">{a.chosen.join(', ')}</span>{/if}{#if a.best_ms}&nbsp;(Ø {a.best_ms} ms{a.old_ms ? `, vorher ${a.old_ms} ms` : ''}){/if}</span
-        >
-      </div>
-    {/if}
   </div>
 {/if}
 
@@ -1528,9 +1214,9 @@
     </div>
     <div class="field">
       <span class="label">Blocklisten</span>
-      <div class="srvs">
+      <div class="checklist">
         {#each d.lists as l}
-          <label class="srv">
+          <label>
             <input type="checkbox" checked={pf.lists.includes(l.id)} onchange={() => toggleList(l.id)} />
             <span class="grow">{l.name}</span>
             <span class="tiny muted">{fmtNum(l.total)} · {l.mode === 'allow' ? 'Freigaben' : 'Sperren'}</span>
@@ -1648,9 +1334,9 @@
     <div class="field">
       <span class="label">Gilt in Filterprofil <Info title="Filterprofil" text="Eine Liste wirkt nur in einem Filterprofil. Das Profil bestimmt, für welche Geräte sie gilt (z. B. „Standard“ für alle Geräte)." /></span>
       {#if d.profiles.length}
-        <div class="srvs">
+        <div class="checklist">
           {#each d.profiles as p}
-            <label class="srv">
+            <label>
               <input type="checkbox" checked={lf.profiles?.includes(p.id)} onchange={() => toggleLP(p.id)} />
               <span class="grow">{p.name}{p.enabled ? '' : ' (aus)'}</span>
               <span class="tiny muted">{p.assign.map((a) => assignLabel(a)[1]).slice(0, 3).join(', ') || 'niemandem zugeordnet'}</span>
@@ -1735,40 +1421,8 @@
     flex-direction: column;
     gap: 6px;
   }
-  .cands {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .cands .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 1px 4px 1px 9px;
-    font-size: var(--fs-sm);
-  }
-  .cands .chip button {
-    border: 0;
-    background: none;
-    cursor: pointer;
-    color: var(--text-2);
-    display: inline-flex;
-    padding: 2px;
-  }
-  .cands .chip button:hover:not(:disabled) {
-    color: var(--bad, #c33);
-  }
   .infoline {
     margin-top: 14px;
-  }
-  .sub-h {
-    margin: 6px 0 -4px;
-    font-size: var(--fs-base);
-  }
-  tr.best td {
-    background: var(--ok-soft);
   }
   .filtercard {
     margin-bottom: 0;
@@ -1972,23 +1626,6 @@
     font-weight: 600;
     font-size: var(--fs-md);
   }
-  .srvs {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 220px;
-    overflow: auto;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    margin-top: 4px;
-  }
-  .srv {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    cursor: pointer;
-  }
   .x {
     border: none;
     background: none;
@@ -2001,14 +1638,5 @@
   }
   .x:hover {
     opacity: 1;
-  }
-  textarea.input {
-    resize: vertical;
-    font-size: var(--fs-sm);
-  }
-  .ubg {
-    margin-top: 8px;
-    display: grid;
-    gap: 3px;
   }
 </style>

@@ -60,6 +60,7 @@ type Engine struct {
 	host      hostSampler   // CPU/RAM/Durchsatz für die Seitenleiste (hoststats.go)
 	alarm     alarmState    // Alarme (alarms.go)
 	pts       pointState    // Wiederherstellungspunkte (points.go)
+	rem       remoteState   // externe Sicherung (backupremote.go)
 	self      selfUpdate    // Update aus dem Panel (selfupdate.go)
 }
 

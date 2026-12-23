@@ -5,7 +5,7 @@ Nutzer, Tarife, Datenvolumen, Drosselung und Login mit 2FA. Für Debian 13 oder 
 
 ## Oberfläche
 
-**Menü** (Seitenleiste, links): sieben Bereiche, jeder mit seinen Unterseiten.
+**Menü** (Seitenleiste, links): acht Bereiche, jeder mit seinen Unterseiten. Der Seitentitel heißt wie der Menüpunkt.
 
 | Bereich | Unterseiten |
 |---|---|
@@ -13,14 +13,17 @@ Nutzer, Tarife, Datenvolumen, Drosselung und Login mit 2FA. Für Debian 13 oder 
 | **Nutzer** | Nutzer, Tarife |
 | **Server** | Server, WireGuard-Netze (Geräte, Sternkarte, Zugriffsmatrix), Zugriff zwischen Netzen |
 | **Routing** | Übersicht, Karte (Aufbau/Live), Ausgänge, Gruppen, Ziel-Regeln, IP-Listen, Proxy-Server |
-| **DNS** | Übersicht, Protokoll, Filterprofile, Blocklisten, SmartDNS, Ohne VPN, Einstellungen |
+| **DNS** | Übersicht, Protokoll, Filterprofile, Blocklisten, SmartDNS, Ohne VPN |
 | **Statistik** | Verkehr (heute, Woche, Monat, Jahr), Live, Server und Ausgänge (Vergleich, je Server/Ausgang live und Verlauf), DNS, SmartDNS |
-| **System** | Zustand, Was gilt?, Updates, Ereignisse, Einstellungen, Mein Konto |
+| **System** | Zustand, Was gilt?, Ereignisse, Updates, Sicherung |
+| **Einstellungen** | Alle Einstellungen, Allgemein, Sicherheit, DNS, E-Mail, Alarme, Administratoren, Mein Konto |
 
+- **Einstellungen → Alle Einstellungen** listet jede Einstellung mit ihrem aktuellen Wert, durchsuchbar; ein Klick
+  führt direkt zum Feld. Dasselbe findet die Schnellsuche (Strg+K).
 - Die Seitenleiste lässt sich einklappen (Knopf oben); eingeklappt öffnen die Symbole die Unterseiten als
   kleines Menü. Unten stehen CPU, RAM, Disk und der aktuelle Durchsatz, darunter Konto, **Dichte**
   (normal/kompakt), hell/dunkel und Abmelden. Auf dem Handy öffnet ☰ das Menü.
-- Alte Adressen (Lesezeichen wie `#/proxy` oder `#/network`) leiten auf die neuen Seiten weiter.
+- Alte Adressen (Lesezeichen wie `#/proxy`, `#/network` oder `#/system/settings`) leiten auf die neuen Seiten weiter.
 
 **Fenster anpassen:** Auf der Übersicht, den Statistik-Seiten und der Nutzer-Seite ordnet **Anpassen** die
 Fenster: verschieben (ziehen oder Pfeile), Breite (¼ ⅓ ½ ⅔ ganz), ausblenden und über **Fenster hinzufügen**
@@ -170,7 +173,7 @@ sollen. `PANEL_DIRECT` und `PANEL_LISTEN` (Vorgabe `127.0.0.1:8480`) landen in `
 `secrets.env` (Cloudflare-Token, SMTP-Passwort), Wiederherstellungspunkte. Die Konfigurationen der Dienste
 (WireGuard, Xray, Hysteria2, OpenVPN, nginx) erzeugt das Panel bei jedem Start neu aus der Datenbank.
 Ein bestehendes Setup lässt sich übernehmen: im alten Panel eine Sicherung herunterladen und im Container unter
-**Einstellungen → Sicherung** einspielen – oder den Ordner `/etc/vpn` des alten Servers nach `./data` kopieren
+**System → Sicherung** einspielen – oder den Ordner `/etc/vpn` des alten Servers nach `./data` kopieren
 (dann den alten Dienst vorher stoppen).
 
 **Cloudflare:** Origin-Zertifikat als `./data/sub-cert.pem` und `./data/sub-key.pem` ablegen, dann
@@ -578,7 +581,7 @@ um – deshalb nach dem Update die Config neu laden.
   Anteil „gibt es nicht“ und Fehler, Abfragetypen, Sperrgründe, Weg (direkt/Gruppe), häufige Namen ohne
   Antwort und die Geräte mit den meisten Sperren. Die Karte „So wird gefiltert“ zeigt, welches Profil für
   wen gilt und welche Listen in keinem Profil stecken (eine Liste wirkt nur in einem aktiven Profil).
-- **Zwischenspeicher** (Einstellungen): Größe, Mindest- und Höchstdauer und Domains, die nie gespeichert
+- **Zwischenspeicher** (Einstellungen → DNS): Größe, Mindest- und Höchstdauer und Domains, die nie gespeichert
   werden. **Verteilung** auf die DNS-Server: Reihenfolge, schnellster (laufend gemessen), reihum oder
   parallel.
 - **Auflösung:** über öffentliche DNS-Server oder **Unbound** (läuft im Container, löst selbst rekursiv
@@ -736,7 +739,7 @@ Bei fehlgeschlagenen Anmeldungen kann man die Adresse direkt sperren (Schloss ne
 Gesperrt wird immer nur die **Adresse**, nie der Benutzername – wer den Namen kennt, kann den Admin also
 nicht aussperren. Vorgabe: 8 Fehlversuche (auch falsche 2FA-Codes) in 15 Minuten sperren die Adresse für
 15 Minuten; kommt sie innerhalb eines Tages wieder in die Sperre, verdoppelt sich die Dauer (höchstens
-24 Stunden). IPv4 zählt je Adresse, IPv6 je /64-Netz. Alles einstellbar unter **System → Einstellungen → Sicherheit →
+24 Stunden). IPv4 zählt je Adresse, IPv6 je /64-Netz. Alles einstellbar unter **Einstellungen → Sicherheit →
 Login-Sperre**, dazu eine Liste von Adressen/Netzen, die nie gesperrt werden (z. B. das eigene Zuhause oder
 100.64.0.0/10 für Tailscale). Unter **Gesperrte Adressen** stehen die aktiven Sperren mit Grund und Ende;
 dort lässt sich entsperren und eine Adresse oder ein Netz von Hand sperren (1 Stunde bis dauerhaft – die
@@ -776,21 +779,21 @@ Update kurz neu starten. Läuft ein Dienst danach noch mit einer alten Bibliothe
 Fehlt das Paket (Installation vor v0.40.0), installiert es der Knopf „Einrichten und einspielen“ oder `bash vpn-setup.sh`.
 Im Docker-Image gibt es das nicht, dort kommen Pakete mit dem nächsten Image.
 
-Geprüft wird alle 12 Stunden (Panel, Xray und Hysteria2 per GitHub, abschaltbar mit der Update-Prüfung unter
-System → Einstellungen → Allgemein); die Debian-Prüfung ist eine Simulation (`apt-get -s dist-upgrade`) und sieht, was
+Geprüft wird alle 12 Stunden (Panel, Xray und Hysteria2 per GitHub, abschaltbar mit dem Schalter auf derselben
+Seite); die Debian-Prüfung ist eine Simulation (`apt-get -s dist-upgrade`) und sieht, was
 in den Paketlisten steht. Die Listen aktualisiert Debian meist selbst; sonst „Paketlisten aktualisieren“ oder
 den Schalter für tägliches `apt-get update`. Das WireGuard-Kernelmodul liegt auf dem Proxmox-Host und lässt
 sich aus dem Container nicht prüfen.
 
 ## Schnellsuche
 
-**Strg+K** (Mac: ⌘K) oder „Suchen …“ in der Seitenleiste öffnet die Suche über Seiten und Einstellungen
-(z. B. „smtp“, „2fa“, „blocklisten“), Nutzer, Geräte, Server, Ausgänge, Gruppen und Tarife.
+**Strg+K** (Mac: ⌘K) oder „Suchen …“ in der Seitenleiste öffnet die Suche über Seiten, jede einzelne Einstellung
+(z. B. „mailserver“, „2fa“, „cache“), Nutzer, Geräte, Server, Ausgänge, Gruppen und Tarife.
 Pfeiltasten wählen, Enter öffnet.
 
 ## Benachrichtigungen per E-Mail
 
-Unter **System → Einstellungen → Benachrichtigungen** den Mailserver eintragen (SMTP mit STARTTLS oder TLS,
+Unter **Einstellungen → E-Mail** den Mailserver eintragen (SMTP mit STARTTLS oder TLS,
 Benutzer, Absender) und eine Testmail schicken. Das Passwort des Mailservers liegt nur in
 `/etc/vpn/secrets.env` (`SMTP_PASSWORD`, Rechte 600) und wird nie angezeigt. Empfänger ist jeder
 Administrator, der in „Mein Konto“ eine Adresse einträgt und Benachrichtigungen einschaltet.
@@ -806,8 +809,8 @@ SPF, DKIM und einen DMARC-Eintrag setzen (z. B. TXT `_dmarc` = `v=DMARC1; p=none
 
 ## Alarme
 
-**System → Einstellungen → Alarme**: eigene Regeln, die jede Minute geprüft und per E-Mail gemeldet werden –
-unabhängig von den Anlässen unter „Benachrichtigungen“ (nur der Mailserver muss eingerichtet sein).
+**Einstellungen → Alarme**: eigene Regeln, die jede Minute geprüft und per E-Mail gemeldet werden –
+unabhängig von den Anlässen unter „E-Mail“ (nur der Mailserver muss eingerichtet sein).
 
 - **Arten:** CPU, Arbeitsspeicher, Speicherplatz (%), Durchsatz (Mbit/s), Fehler beim Anwenden,
   Sicherheitsupdates, Unbound, Ablauf des DoH/DoT-Zertifikats, Login-Sperren; je Ausgang Verbrauch in %
@@ -824,13 +827,13 @@ unabhängig von den Anlässen unter „Benachrichtigungen“ (nur der Mailserver
 
 ## Sicherung
 
-**System → Einstellungen → Sicherung** lädt eine verschlüsselte Sicherung herunter (`.vpnbak`: AES-256-GCM, Schlüssel
+**System → Sicherung → Sicherung herunterladen** lädt eine verschlüsselte Sicherung herunter (`.vpnbak`: AES-256-GCM, Schlüssel
 per scrypt aus einem eigenen Passwort mit mindestens 12 Zeichen). Enthalten sind die Datenbank (als
 konsistente Kopie im laufenden Betrieb), `secrets.env`, `panel.env`, Zertifikate und die übrigen Dateien
 aus `/etc/vpn` – nicht enthalten sind neu ladbare Listen und Zwischenspeicher. DNS- und Anmeldeprotokoll
 sind optional. Herunterladen und Einspielen verlangen das Panel-Passwort (und bei 2FA einen Code).
 
-**Einspielen** geht im selben Reiter: Die Datei wird geprüft (Passwort, Prüfsummen, Datenbank-Version,
+**Sicherung einspielen** steht daneben: Die Datei wird geprüft (Passwort, Prüfsummen, Datenbank-Version,
 mindestens ein Administrator) und abgelegt; danach startet das Panel neu und tauscht die Dateien aus, bevor
 es die Datenbank öffnet. Die bisherigen Dateien bleiben in `/etc/vpn/restore-bak-<zeit>/`. Anschließend mit
 den Zugangsdaten aus der Sicherung anmelden. Auf der Kommandozeile:
@@ -843,9 +846,25 @@ vpn backup restore /root/panel.vpnbak && systemctl restart vpnpanel
 Ohne `VPNPANEL_BACKUP_PASSWORD` fragt `vpn backup` das Passwort ab. Eine Sicherung einer neueren
 Panel-Version lässt sich erst nach einem Update einspielen.
 
+### Automatische externe Sicherung
+
+**System → Sicherung → Ziel einrichten**: Das Panel überträgt einmal am Tag eine verschlüsselte Sicherung an einen
+Speicher außerhalb des Servers – per **WebDAV** (Nextcloud, ownCloud, NAS) oder **SFTP** (jeder Server mit SSH).
+
+- Verschlüsselt wird vor dem Versand mit einem eigenen Passwort (mindestens 12 Zeichen). **Dieses Passwort getrennt vom
+  Server aufbewahren** – ohne es lässt sich die Datei nicht einspielen. DNS- und Anmeldeprotokoll sind nicht enthalten.
+- **WebDAV** braucht https (http nur im eigenen Netz). Bei Nextcloud ein App-Passwort benutzen.
+- **SFTP:** Anmeldung mit Passwort oder einem Schlüssel, den das Panel erzeugt. Beim ersten Verbinden zeigt es den
+  Fingerabdruck des Servers; erst nach der Bestätigung werden Zugangsdaten übertragen. Ändert sich der Schlüssel des
+  Servers, bricht die Übertragung ab.
+- Die letzten 14 Sicherungen bleiben (einstellbar 1 bis 365), fremde Dateien im Ordner bleiben unberührt.
+- Schlägt es fehl, versucht das Panel es stündlich erneut und meldet es unter „Braucht Aufmerksamkeit“.
+- **Dateien am Ziel** zeigt die vorhandenen Sicherungen und lädt sie herunter. Ziel ändern und Herunterladen verlangen
+  das Panel-Passwort (und bei 2FA einen Code). Zugangsdaten liegen nur in `/etc/vpn/secrets.env`.
+
 ### Wiederherstellungspunkte (seit v0.36.0)
 
-Im selben Reiter legt das Panel Sicherungen selbst auf dem Server ab (`/etc/vpn/backups/`):
+Auf derselben Seite legt das Panel Sicherungen selbst auf dem Server ab (`/etc/vpn/backups/`):
 
 - **täglich** (abschaltbar, die letzten 7 bleiben – einstellbar 1 bis 90; der erste wenige Minuten nach dem Start),
 - **vor jedem Update** aus dem Panel und **vor jeder Wiederherstellung** (je die letzten 5),

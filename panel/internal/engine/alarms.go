@@ -43,7 +43,7 @@ var AlarmTypes = []AlarmType{
 	{"disk", "Server", "Speicherplatz belegt", "%", "", 90, 0, "Datenträger mit den Daten des Panels."},
 	{"rate", "Server", "Durchsatz", "Mbit/s", "", 500, 10, "Größere Richtung (rein oder raus) auf der Internet-Schnittstelle, Mittel je Minute."},
 	{"errors", "Server", "Fehler beim Anwenden oder Prüfen", "", "", 0, 5, "Alles, was unter „Braucht Aufmerksamkeit“ als Fehler steht (Dienste, Konfiguration)."},
-	{"updates", "Server", "Sicherheitsupdates verfügbar", "Anzahl", "", 1, 0, "Debian-Pakete mit Sicherheitsupdates (Zustand → Updates)."},
+	{"updates", "Server", "Sicherheitsupdates verfügbar", "Anzahl", "", 1, 0, "Debian-Pakete mit Sicherheitsupdates (System → Updates)."},
 	{"unbound", "Server", "Unbound antwortet nicht", "", "", 0, 2, "Eigener DNS-Resolver, falls gewählt."},
 	{"cert", "Server", "Zertifikat für DoH/DoT läuft ab", "Tage", "", 14, 0, "Meldet, wenn das Let's-Encrypt-Zertifikat in weniger Tagen abläuft."},
 	{"login_lock", "Server", "Adressen durch die Login-Sperre gesperrt", "Anzahl", "", 1, 0, "Automatische Sperren nach Fehlversuchen (ohne von Hand gesperrte)."},
@@ -682,7 +682,7 @@ func (e *Engine) TestAlarm(id int64) ([]string, error) {
 	}
 	a := AlarmFrom(o)
 	if !e.alarmMailOK() {
-		return nil, errors.New("Mailversand ist nicht eingerichtet (Einstellungen → Benachrichtigungen)")
+		return nil, errors.New("Mailversand ist nicht eingerichtet (Einstellungen → E-Mail)")
 	}
 	to := e.alarmRecipients(a)
 	if len(to) == 0 {

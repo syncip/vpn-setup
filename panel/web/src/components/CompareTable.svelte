@@ -3,7 +3,6 @@
   // Klick auf eine Zeile wählt den Eintrag für die Detailansicht (onpick).
   //   items: [{ id, name, enabled, badge?: { tone, label, icon, detail }, sub? }]
   //   totals: { totals: { day|week|month|year|30d: { <id>: { up, down } } } } (GET /exits/totals bzw. /servers/totals)
-  import Icon from './Icon.svelte';
   import StateBadge from './StateBadge.svelte';
   import { bytes } from '../lib/format.js';
 
@@ -39,7 +38,7 @@
 </script>
 
 <div class="card">
-  <div class="card-head"><h3><Icon name="stats" size={16} /> {title}</h3><span class="muted small">Datenmenge (↓ + ↑), Kalender</span></div>
+  <div class="card-head"><h3>{title}</h3><span class="muted small">Datenmenge (↓ + ↑), Kalender</span></div>
   <div class="tbl-wrap">
     <table class="tbl">
       <thead>

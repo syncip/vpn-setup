@@ -1,6 +1,7 @@
 <script>
   // Zustand: Kennzahlen, „Braucht Aufmerksamkeit“, Komponenten, Portweiterleitungen, Testmodus-Log und
   // Ereignisse. System und Ereignisse kommen unverändert aus den Einstellungen (alte Adressen leiten um).
+  import Loading from '../components/Loading.svelte';
   import Icon from '../components/Icon.svelte';
   import PageHead from '../components/PageHead.svelte';
   import Info from '../components/Info.svelte';
@@ -14,14 +15,9 @@
   import { go, status } from '../lib/state.svelte.js';
 
   let { tab = 'overview' } = $props();
-  const tabs = [
-    ['overview', 'Übersicht', 'activity'],
-    ['updates', 'Updates', 'download'],
-    ['events', 'Ereignisse', 'list'],
-  ];
   // unbekannter Tab in der Adresse → erster Tab statt leerer Seite
   $effect(() => {
-    if (!tabs.some((t) => t[0] === tab)) go('/system');
+    if (!['overview', 'updates', 'events'].includes(tab)) go('/system', true);
   });
 
   // ---------- System ----------
@@ -58,6 +54,7 @@
   // ---------- Ereignisse ----------
   let events = $state([]);
   let level = $state('');
+  const LEVEL = { info: 'Info', warn: 'Warnung', error: 'Fehler' };
   async function loadEvents() {
     events = await get(`/events?limit=300${level ? `&level=${level}` : ''}`);
   }
@@ -70,13 +67,7 @@
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 </script>
 
-<PageHead title={tabs.find((t) => t[0] === tab)?.[1] === 'Übersicht' ? 'Zustand' : tabs.find((t) => t[0] === tab)?.[1] || 'Zustand'} subtitle={{ overview: 'Was gerade läuft, was Aufmerksamkeit braucht, Komponenten und Ports', updates: 'Pakete und Programme auf dem Server', events: 'Was das Panel getan hat und was schiefging' }[tab]} />
-
-<div class="tabs pagetabs">
-  {#each tabs as [id, label, icon]}
-    <button class:active={tab === id} onclick={() => go(`/system${id === 'overview' ? '' : '/' + id}`)}><Icon name={icon} size={16} /> {label}</button>
-  {/each}
-</div>
+<PageHead subtitle={{ overview: 'Was gerade läuft, was Aufmerksamkeit braucht, Komponenten und Ports', updates: 'Pakete und Programme auf dem Server', events: 'Was das Panel getan hat und was schiefging' }[tab]} />
 
 {#if tab === 'overview'}
   {#if sys}
@@ -111,7 +102,7 @@
           <div><div class="muted small">Geräte online</div><div class="big">{status.peers_online} / {status.peers}</div></div>
         </div>
       {:else}
-        <div class="card-pad muted small">Lade …</div>
+        <Loading bare />
       {/if}
     </div>
   {/snippet}
@@ -192,7 +183,7 @@
 {:else if tab === 'events'}
   <div class="card">
     <div class="card-head">
-      <h3>Ereignisse</h3>
+      <h3>Letzte 300</h3>
       <div class="segmented">
         {#each [['', 'Alle'], ['info', 'Info'], ['warn', 'Warnungen'], ['error', 'Fehler']] as [k, l]}
           <button class:active={level === k} onclick={() => { level = k; loadEvents(); }}>{l}</button>
@@ -205,7 +196,7 @@
           {#each events as e}
             <tr>
               <td class="small muted nowrap" style="width:150px">{date(e.ts, true)}</td>
-              <td style="width:90px"><span class="badge {e.level === 'error' ? 'bad' : e.level === 'warn' ? 'warn' : 'muted'}">{e.level}</span></td>
+              <td style="width:90px"><span class="badge {e.level === 'error' ? 'bad' : e.level === 'warn' ? 'warn' : 'muted'}">{LEVEL[e.level] || e.level}</span></td>
               <td class="small">{e.msg}</td>
             </tr>
           {:else}

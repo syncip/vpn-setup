@@ -24,7 +24,22 @@ export function go(path, replace = false) {
   route.path = path;
 }
 
-// Alte Adressen (vor dem Umbau auf 7 Bereiche) → neue, damit Lesezeichen und Links weiter funktionieren
+// openSetting: Seite öffnen, zum Feld (data-setting="id", siehe lib/settings.js) scrollen und es kurz hervorheben
+export function openSetting(path, id) {
+  go(path);
+  if (!id) return;
+  const end = Date.now() + 5000; // die Seite lädt ihre Werte erst
+  const find = () => {
+    const el = document.querySelector(`[data-setting="${CSS.escape(id)}"]`);
+    if (!el) return Date.now() < end && setTimeout(find, 80);
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 2400);
+  };
+  setTimeout(find, 80);
+}
+
+// Alte Adressen → neue, damit Lesezeichen und Links weiter funktionieren
 const MOVED = [
   [/^\/plans$/, '/users/plans'],
   [/^\/network$/, '/routing/map'],
@@ -38,9 +53,12 @@ const MOVED = [
   [/^\/settings\/events$/, '/system/events'],
   [/^\/health(\/overview)?$/, '/system'],
   [/^\/health\/(updates|events)$/, (m) => `/system/${m[1]}`],
-  [/^\/settings$/, '/system/settings'],
-  [/^\/settings\/(\w+)$/, (m) => `/system/settings/${m[1]}`],
-  [/^\/account$/, '/system/account'],
+  [/^\/account$/, '/settings/account'],
+  [/^\/dns\/settings$/, '/settings/dns'],
+  [/^(\/system)?\/settings\/backup$/, '/system/backup'],
+  [/^\/system\/settings$/, '/settings/general'],
+  [/^\/system\/settings\/(\w+)$/, (m) => `/settings/${m[1]}`],
+  [/^\/system\/account$/, '/settings/account'],
 ];
 export function moved(path) {
   for (const [re, to] of MOVED) {

@@ -85,6 +85,7 @@ func (e *Engine) RunBackups(stop <-chan struct{}, version string) {
 		case <-t.C:
 		}
 		e.autoPoint(version, time.Now())
+		e.autoRemote(version, time.Now())
 		t.Reset(time.Hour)
 	}
 }

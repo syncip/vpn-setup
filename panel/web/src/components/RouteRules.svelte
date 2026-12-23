@@ -163,15 +163,7 @@
   );
 </script>
 
-<div class="section-head">
-  <div>
-    <h2>Ziel-Regeln</h2>
-    <div class="muted small">Welcher Verkehr über welche Ausgänge läuft (auch hintereinander) – für WireGuard, OpenVPN, VLESS, Hysteria2 und Proxy</div>
-  </div>
-  <div class="row" style="gap:8px">
-    {#if d.routes.length > 5}<SearchInput bind:value={rq} placeholder="Regeln durchsuchen …" width="230px" />{/if}
-  </div>
-</div>
+{#if d.routes.length > 5}<div class="filter"><SearchInput bind:value={rq} placeholder="Regeln durchsuchen …" width="320px" /></div>{/if}
 {#if d.error}<div class="notice bad" style="margin-bottom:12px"><Icon name="alert" /><span>{d.error}</span></div>{/if}
 <div class="card">
   <div class="list">
@@ -344,12 +336,8 @@
 </Modal>
 
 <style>
-  .section-head {
-    display: flex;
-    align-items: flex-end;
-    gap: 12px;
-    justify-content: space-between;
-    margin: 26px 0 12px;
+  .filter {
+    margin-bottom: var(--gap);
   }
   .list {
     display: flex;

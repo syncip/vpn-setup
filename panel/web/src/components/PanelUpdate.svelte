@@ -1,6 +1,7 @@
 <script>
   // Update des Panels aus dem Webinterface: neues Release laden (Prüfsumme von GitHub), vorher
   // Wiederherstellungspunkt, Austausch durch einen eigenen Wächter mit automatischem Rücksprung.
+  import Loading from './Loading.svelte';
   import Icon from './Icon.svelte';
   import Info from './Info.svelte';
   import Modal from './Modal.svelte';
@@ -79,7 +80,7 @@
 <div class="card">
   <div class="card-head">
     <h3>
-      <Icon name="shield" size={16} /> Panel aktualisieren
+      Panel aktualisieren
       <Info title="Update aus dem Panel" wide>
         <p>„Installieren“ lädt das Programm des neuesten Releases von GitHub und prüft es gegen die SHA-256-Prüfsumme, die GitHub zur Datei angibt. Vorher legt das Panel einen <b>Wiederherstellungspunkt</b> an und hebt das laufende Programm auf.</p>
         <p>Ein eigener Wächter tauscht das Programm aus und startet den Dienst neu. Meldet sich die neue Version nicht innerhalb von 2 Minuten oder stürzt sie danach ab, setzt er <b>automatisch</b> das alte Programm und den Wiederherstellungspunkt zurück.</p>
@@ -94,7 +95,7 @@
     {/if}
   </div>
   {#if !st}
-    <div class="card-pad muted small">Lade …</div>
+    <Loading bare />
   {:else}
     <div class="card-pad stack-sm">
       <div class="row wrap" style="gap:16px">

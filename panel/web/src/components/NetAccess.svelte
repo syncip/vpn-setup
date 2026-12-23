@@ -116,7 +116,7 @@
 
 <div class="card">
   <div class="card-head">
-    <h2>
+    <h3>
       Netze
       <Info title="Zugriff auf Netze" wide>
         <p>Ein <b>Netz</b> ist ein WireGuard-Server: sein Tunnelnetz und die Netze hinter dessen Geräten (z. B. ein Homelab). Mit einer <b>Freigabe</b> erreichen Geräte anderer Server dieses Netz – z. B. „Anna darf auf WireGuard 1 und WireGuard 2“.</p>
@@ -130,7 +130,7 @@
           <li><b>Hysteria2 und Proxy</b> können Nutzer nicht einzeln leiten – dort wirken Freigaben nicht. Private Ziele sind für sie gesperrt (Ausnahmen unter Einstellungen → Sicherheit).</li>
         </ul>
       </Info>
-    </h2>
+    </h3>
     <button class="btn primary sm" onclick={() => edit()} disabled={!d.networks.length}><Icon name="plus" size={15} /> Freigabe anlegen</button>
   </div>
   {#if !loaded}
@@ -158,7 +158,7 @@
 
 <div class="card" style="margin-top:14px">
   <div class="card-head">
-    <h2>Freigaben <span class="muted small">{d.grants.length}</span></h2>
+    <h3>Freigaben <span class="muted small">{d.grants.length}</span></h3>
     {#if d.grants.length > 5}<SearchInput bind:value={q} placeholder="Name, Netz, Nutzer, Gerät …" width="240px" />{/if}
   </div>
   {#if loaded && !d.grants.length}

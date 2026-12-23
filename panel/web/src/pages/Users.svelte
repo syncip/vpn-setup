@@ -99,7 +99,7 @@
   }
 </script>
 
-<PageHead title="Nutzer" subtitle="{users.length} Nutzer · {users.filter((u) => u.online).length} online">
+<PageHead subtitle="{users.length} Nutzer · {users.filter((u) => u.online).length} online">
   <button class="btn primary" onclick={openCreate}><Icon name="plus" size={16} /> Nutzer anlegen</button>
 </PageHead>
 

@@ -2,6 +2,7 @@
   // Alarme: einstellbare Regeln (Schwellen, Limits, Probleme), die per E-Mail melden.
   import Icon from './Icon.svelte';
   import Info from './Info.svelte';
+  import Loading from './Loading.svelte';
   import Modal from './Modal.svelte';
   import { confirmDialog } from './Confirm.svelte';
   import { get, post, put, del, run } from '../lib/api.js';
@@ -79,6 +80,7 @@
   let cur = $state(null);
   let f = $state(null);
   let busy = $state(false);
+  export const add = () => edit(); // Knopf im Seitenkopf
   function edit(a = null) {
     cur = a;
     f = a ? { ...a, to: (a.to || []).join(', ') } : { name: '', type: 'cpu', target: 0, threshold: 90, minutes: 15, repeat: 0, recover: true, enabled: true, to: '' };
@@ -121,18 +123,18 @@
 </script>
 
 {#if !d}
-  <div class="card card-pad muted small">Lade …</div>
+  <Loading />
 {:else}
   <div class="stack">
     {#if !d.mail_ok}
-      <div class="notice warn small"><Icon name="alert" size={16} /><span>Der Mailversand ist nicht eingerichtet – Alarme werden geprüft und unter „Braucht Aufmerksamkeit“ angezeigt, aber nicht verschickt. <a href="#/system/settings/notify">Benachrichtigungen einrichten</a></span></div>
+      <div class="notice warn small"><Icon name="alert" size={16} /><span>Der Mailversand ist nicht eingerichtet – Alarme werden geprüft und unter „Braucht Aufmerksamkeit“ angezeigt, aber nicht verschickt. <a href="#/settings/notify">E-Mail einrichten</a></span></div>
     {:else if !d.recipients.length}
       <div class="notice warn small"><Icon name="alert" size={16} /><span>Kein Administrator hat Benachrichtigungen mit E-Mail-Adresse eingeschaltet („Mein Konto“). Alarme ohne eigene Empfänger gehen deshalb an niemanden.</span></div>
     {/if}
 
     <div class="card">
       <div class="card-head">
-        <h3><Icon name="alert" size={16} /> Aktuelle Alarme {#if d.active.filter((x) => x.active).length}<span class="badge bad">{d.active.filter((x) => x.active).length}</span>{/if}</h3>
+        <h3>Aktuelle Alarme {#if d.active.filter((x) => x.active).length}<span class="badge bad">{d.active.filter((x) => x.active).length}</span>{/if}</h3>
       </div>
       <div class="list">
         {#each d.active as x (x.key)}
@@ -153,10 +155,10 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-setting="alarms">
       <div class="card-head">
         <h3>
-          <Icon name="list" size={16} /> Alarme
+          Alarme
           <Info title="Alarme" wide>
             <p>Jeder Alarm prüft jede Minute eine Bedingung. Ist sie erfüllt – und das so lange wie unter „Dauer“ eingestellt –, geht eine Mail hinaus.</p>
             <ul>
@@ -164,10 +166,9 @@
               <li><b>Entwarnung:</b> Mail, wenn der Alarm vorbei ist.</li>
               <li><b>Empfänger:</b> eigene Adressen oder – leer – alle Administratoren mit eingeschalteten Benachrichtigungen ({d.recipients.join(', ') || 'derzeit niemand'}).</li>
             </ul>
-            <p>Unabhängig von den Anlässen unter „Benachrichtigungen“; nur der Mailserver muss eingerichtet sein.</p>
+            <p>Unabhängig von den Anlässen unter „E-Mail“; nur der Mailserver muss eingerichtet sein.</p>
           </Info>
         </h3>
-        <button class="btn primary sm" onclick={() => edit()}><Icon name="plus" size={15} /> Alarm</button>
       </div>
       <div class="table-wrap">
         <table class="table">

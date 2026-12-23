@@ -49,7 +49,7 @@
   }
 </script>
 
-<PageHead title="Tarife & Limits" subtitle="Wiederverwendbare Limits für Datenvolumen und Tempo" helpTitle="Tarife & Limits">
+<PageHead subtitle="Wiederverwendbare Limits für Datenvolumen und Tempo" helpTitle="Tarife & Limits">
   {#snippet help()}
     <p>Limits gelten pro Nutzer über alle seine Zugänge zusammen. Geschwindigkeitsgrenzen gelten pro Gerät bzw. pro VLESS-Nutzer.</p>
     <p>Individuelle Limits stellst du direkt beim Nutzer ein.</p>

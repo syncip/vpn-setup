@@ -288,7 +288,7 @@
 </script>
 
 <div class="grid cols-2 top">
-  <div class="card card-pad stack" style="gap:10px">
+  <div class="card card-pad stack" style="gap:10px" data-setting="dns_public">
     <div class="row" style="gap:10px">
       <div class="grow">
         <strong>DNS von außen</strong>
@@ -333,10 +333,10 @@
   </div>
 </div>
 
-<div class="card" style="margin-top:14px">
+<div class="card" style="margin-top:14px" data-setting="dns_tls">
   <div class="card-head">
-    <h2>
-      <Icon name="lock" size={16} /> Verschlüsselt: DoH und DoT
+    <h3>
+      Verschlüsselt: DoH und DoT
       <Info title="DNS-over-HTTPS / DNS-over-TLS" wide>
         <p>Jedes freigegebene Gerät bekommt eine eigene <b>Kennung</b>. Damit funktioniert der Panel-DNS von überall – ohne feste IP, im Mobilfunk und in fremden WLANs:</p>
         <ul>
@@ -347,12 +347,12 @@
         <p><b>Zertifikat:</b> Das Panel holt bei Let's Encrypt eines für den Namen und alle Kennungen (<code>*.name</code>). Geprüft wird über einen DNS-Eintrag, den das Panel über die Cloudflare-API anlegt und wieder löscht; fehlende A-/AAAA-Einträge für den Namen und <code>*.name</code> legt es ebenfalls an (ohne Cloudflare-Proxy – DoT geht nicht über den Proxy). Erneuert wird automatisch 30 Tage vor Ablauf. Mit dem Einschalten akzeptierst du die Nutzungsbedingungen von Let's Encrypt.</p>
         <p><b>API-Token</b> (Cloudflare → Profil → API-Tokens → „DNS bearbeiten“ für die Zone) gehört <i>nicht</i> ins Panel, sondern auf den Server: Zeile <code>CF_API_TOKEN=…</code> in <code>{T.token_file || '/etc/vpn/secrets.env'}</code> (Rechte 600). Das Panel liest die Datei bei Bedarf, ein Neustart ist nicht nötig.</p>
       </Info>
-    </h2>
+    </h3>
     {#if T.host && !tf}
       <label class="switch" title={T.on ? 'An' : 'Aus'}><input type="checkbox" checked={d.settings.tls === '1'} disabled={!d.dns_enabled} onchange={(e) => saveTLS(e.currentTarget.checked)} /><span class="track"></span></label>
     {/if}
   </div>
-  <div class="card-pad stack" style="gap:10px;padding-top:0">
+  <div class="card-pad stack" style="gap:10px">
     {#if tf}
       <div class="grid cols-3" style="gap:10px">
         <div class="field">
@@ -434,16 +434,16 @@
   </div>
 </div>
 
-<div class="card" style="margin-top:14px">
+<div class="card" style="margin-top:14px" data-setting="dns_ext_rate">
   <div class="card-head">
-    <h2>
-      <Icon name="shield" size={16} /> Schutz vor Missbrauch
+    <h3>
+      Schutz vor Missbrauch
       <Info title="Begrenzung über UDP" wide>
         <p>Bei DNS über UDP (Port 53) lässt sich der Absender fälschen. Ein Angreifer schickt dann kleine Anfragen mit der Adresse seines Opfers, und dein Server schickt die – größeren – Antworten dorthin (Verstärkungsangriff). Das trifft vor allem große freigegebene Netze bis hin zu <code>0.0.0.0/0</code>.</p>
         <p>Deshalb beantwortet das Panel je Absender (IPv4-Adresse bzw. IPv6-/64-Netz) höchstens so viele Anfragen je Sekunde; kurzzeitig sind mehr erlaubt (Spitze). Was darüber liegt, wird verworfen. Ein Gerät mit vielen Nutzern dahinter (z. B. Router zu Hause) braucht eventuell mehr – das lässt sich je freigegebenem Gerät einstellen.</p>
         <p>TCP, DoH und DoT sind nicht begrenzt, dort ist der Absender echt. VPN-Geräte sind nie betroffen.</p>
       </Info>
-    </h2>
+    </h3>
     {#if x.dropped}<span class="badge warn" title="seit dem Start des Panels">{fmtNum(x.dropped)} verworfen</span>{/if}
   </div>
   <div class="card-pad stack" style="gap:10px">
@@ -480,7 +480,7 @@
 
 <div class="card" style="margin-top:14px">
   <div class="card-head">
-    <h2>Freigegebene Geräte <span class="muted small">{x.clients.length}</span></h2>
+    <h3>Freigegebene Geräte <span class="muted small">{x.clients.length}</span></h3>
     <button class="btn sm primary" onclick={() => edit()}><Icon name="plus" size={14} /> Gerät freigeben</button>
   </div>
   {#if loaded && !x.clients.length}
@@ -527,11 +527,11 @@
 
 <div class="card" style="margin-top:14px">
   <div class="card-head">
-    <h2>
+    <h3>
       Wer fragt von außen?
       <Info title="Absender außerhalb des VPN" text="Alle Adressen außerhalb des VPN, die den Panel-DNS gefragt haben – freigegebene Geräte und gesperrte (nicht freigegeben, ihre Anfragen werden verworfen). Zeile anklicken für alle Details und angefragten Domains. Weg = Port 53 an die Server-IP, DoH oder DoT. Land laut Registrierungsstelle des Adressblocks (lokal ausgewertet, ohne fremden Dienst). Hostname = Rückwärtsauflösung der IP, meist der Anbieter. Die Liste übersteht Neustarts; Einträge älter als 30 Tage verschwinden." />
       <span class="muted small">{x.seen.length}</span>
-    </h2>
+    </h3>
     <div class="row wrap" style="gap:8px">
       {#if x.seen.length}<button class="btn sm ghost" onclick={() => forget('')}><Icon name="trash" size={14} /> Leeren</button>{/if}
     </div>
@@ -677,7 +677,7 @@
 
 <Modal bind:open={detOpen} title={det?.addr || ''} subtitle={det?.loading ? '' : det?.host || 'kein Hostname'} width={660}>
   {#if det?.loading}
-    <div class="muted small">Lädt …</div>
+    <div class="muted small">Lade …</div>
   {:else if det?.error}
     <div class="notice bad small"><Icon name="alert" size={16} /><span>{det.error}</span></div>
   {:else if det}

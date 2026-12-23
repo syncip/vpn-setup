@@ -3,6 +3,8 @@
   //   compact: kurze Karte für die Übersicht (mit Link auf Zustand → Updates)
   import Icon from './Icon.svelte';
   import Info from './Info.svelte';
+  import Switch from './Switch.svelte';
+  import Loading from './Loading.svelte';
   import { get, post, put, run } from '../lib/api.js';
   import { date, ago } from '../lib/format.js';
   import { meta } from '../lib/state.svelte.js';
@@ -33,6 +35,9 @@
   }
   async function setAuto(on) {
     if (await run(() => put('/settings', { pkg_refresh: on ? '1' : '0' }), on ? 'Paketlisten werden täglich aktualisiert' : 'Automatisches Aktualisieren aus')) load();
+  }
+  async function setCheck(on) {
+    if (await run(() => put('/settings', { update_check: on ? '1' : '0' }), on ? 'Online-Prüfung eingeschaltet' : 'Online-Prüfung ausgeschaltet')) load();
   }
   async function refresh() {
     busy = 'refresh';
@@ -75,7 +80,7 @@
 <div class="card">
   <div class="card-head">
     <h3>
-      <Icon name="download" size={16} /> Updates
+      Programme und Pakete
       {#if !compact}
         <Info title="Updates" wide>
           <p>Debian-Pakete spielt der Server auf Wunsch jede Nacht selbst ein (Vorgabe: nur Sicherheitsupdates). Panel, Xray und Hysteria2 bleiben dabei unberührt – das Panel lässt sich oben per Knopf aktualisieren.</p>
@@ -96,7 +101,7 @@
     {#if compact}<span class="grow"></span><a href="#/system/updates" class="small">Details</a>{/if}
   </div>
   {#if !d}
-    <div class="card-pad muted small">Lade …</div>
+    <Loading bare />
   {:else if compact}
     <div class="list">
       {#each bins as i}
@@ -121,14 +126,15 @@
         <span class="grow"></span>
         <span class="small muted">Geprüft {d.checked ? date(d.checked, true) : '–'}{#if d.lists_at}&nbsp;· Paketlisten von {date(d.lists_at, true)}{/if}</span>
       </div>
-      <label class="switch small"><input type="checkbox" checked={d.auto_lists} onchange={(e) => setAuto(e.currentTarget.checked)} /><span class="track"></span> Paketlisten einmal am Tag selbst aktualisieren (apt-get update – installiert nichts)</label>
-      {#if d.disabled}<div class="notice small"><Icon name="info" size={16} /><span>Die Online-Prüfung ist ausgeschaltet (Einstellungen → Allgemein) – neue Versionen von Panel, Xray und Hysteria2 werden nicht abgefragt. Debian-Pakete prüft das Panel trotzdem.</span></div>{/if}
+      <div data-setting="update_check"><Switch checked={!d.disabled} onchange={setCheck}>Alle 12 Stunden auf GitHub nach neuen Versionen suchen (Panel, Xray, Hysteria2)</Switch></div>
+      <div data-setting="pkg_refresh"><Switch checked={d.auto_lists} onchange={setAuto}>Debian-Paketlisten täglich aktualisieren (installiert nichts)</Switch></div>
+      {#if d.disabled}<div class="notice small"><Icon name="info" size={16} /><span>Die Online-Prüfung ist ausgeschaltet – neue Versionen von Panel, Xray und Hysteria2 werden nicht abgefragt. Debian-Pakete prüft das Panel trotzdem.</span></div>{/if}
       {#if d.dry_run}<div class="notice warn small"><Icon name="alert" size={16} /><span>Testmodus – Beispielwerte.</span></div>{/if}
       {#each d.errors || [] as e}<div class="notice bad small"><Icon name="alert" size={16} /><span>{e}</span></div>{/each}
       {#if d.refresh_error}<div class="notice bad small"><Icon name="alert" size={16} /><span>Paketlisten: {d.refresh_error}</span></div>{/if}
     </div>
     {#if !au.docker}
-      <div class="autobox">
+      <div class="autobox" data-setting="pkg_auto">
         <div class="row wrap" style="gap:8px 12px">
           <strong class="small"><Icon name="shield" size={15} /> Automatisch einspielen</strong>
           <div class="segmented sm">

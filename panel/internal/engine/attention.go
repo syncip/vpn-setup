@@ -27,7 +27,7 @@ func errLink(key string) string {
 	case "exit", "group", "exits":
 		return "#/routing/exits"
 	case "dns", "dnslog", "dnslist", "unbound", "encdns", "acme":
-		return "#/dns/settings"
+		return "#/settings/dns"
 	}
 	return "#/system/events"
 }
@@ -38,7 +38,7 @@ func (e *Engine) Attention(version string) []AttentionItem {
 		out = append(out, AttentionItem{Key: key, Level: level, Title: title, Detail: detail, Link: link})
 	}
 	if e.Setting("server_host") == "" {
-		add("server_host", "error", "Server-Adresse fehlt", "Sie steht in allen Links und Konfigurationen.", "#/system/settings/general")
+		add("server_host", "error", "Server-Adresse fehlt", "Sie steht in allen Links und Konfigurationen.", "#/settings/general")
 	}
 	for k, v := range e.Errors() {
 		first, rest, _ := strings.Cut(v, "\n")
@@ -91,11 +91,11 @@ func (e *Engine) Attention(version string) []AttentionItem {
 	// DNS: Unbound und Zertifikat
 	if h := e.UnboundHealth(); h.On && h.Checked > 0 {
 		if !h.OK {
-			add("unbound", "warn", "Unbound antwortet nicht", clip(h.Why, 160), "#/dns/settings")
+			add("unbound", "warn", "Unbound antwortet nicht", clip(h.Why, 160), "#/settings/dns")
 		}
 		for _, g := range h.Groups {
 			if !g.OK {
-				add("unbound:"+strconv.FormatInt(g.GID, 10), "warn", "Unbound · "+g.Name+" antwortet nicht", clip(g.Why, 160), "#/dns/settings")
+				add("unbound:"+strconv.FormatInt(g.GID, 10), "warn", "Unbound · "+g.Name+" antwortet nicht", clip(g.Why, 160), "#/settings/dns")
 			}
 		}
 	}
@@ -135,10 +135,14 @@ func (e *Engine) Attention(version string) []AttentionItem {
 		add("mem", "warn", fmt.Sprintf("Arbeitsspeicher zu %d %% belegt", int(100*float64(hs.MemUsed)/float64(hs.MemTotal))), "", "#/system")
 	}
 
+	if level, title, detail := e.remoteAttention(time.Now()); level != "" {
+		add("backup", level, title, detail, "#/system/backup")
+	}
+
 	// bestehende Alarme (Einstellungen → Alarme)
 	for _, a := range e.ActiveAlarms() {
 		if a.Active && !alarmOwnAttention[a.Type] {
-			add("alarm:"+a.Key, "warn", a.Title, clip(a.Detail, 300), "#/system/settings/alarms")
+			add("alarm:"+a.Key, "warn", a.Title, clip(a.Detail, 300), "#/settings/alarms")
 		}
 	}
 

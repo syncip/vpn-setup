@@ -73,7 +73,7 @@
             </td>
           </tr>
         {:else}
-          <tr><td colspan="6" class="empty small">{#if !lv.d}Lädt …{:else if allPeers.length}Keine Treffer für „{q}“{:else}<Icon name="moon" size={16} /> Gerade ist niemand verbunden{/if}</td></tr>
+          <tr><td colspan="6" class="empty small">{#if !lv.d}Lade …{:else if allPeers.length}Keine Treffer für „{q}“{:else}<Icon name="moon" size={16} /> Gerade ist niemand verbunden{/if}</td></tr>
         {/each}
       </tbody>
     </table>

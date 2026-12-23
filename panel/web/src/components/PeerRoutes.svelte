@@ -61,7 +61,7 @@
 {#if d && peers.length}
   <div class="card">
     <div class="card-head">
-      <h3><Icon name="route" size={16} /> Weg ins Internet</h3>
+      <h3>Weg ins Internet</h3>
       <button class="btn sm ghost" onclick={() => go('/routing/rules')}>Ziel-Regeln <Icon name="arrow-right" size={14} /></button>
     </div>
     <div class="list">

@@ -84,9 +84,9 @@
             <span class="muted small">{picked.length} von {peers.length} ausgewählt</span>
           </div>
         {/if}
-        <div class="peers">
+        <div class="checklist">
           {#each peerHits(peers, picked) as p (p.id)}
-            <label class="peer">
+            <label>
               <input type="checkbox" checked={picked.includes(p.id)} onchange={() => togglePeer(p.id)} />
               <span>{p.name}</span><span class="muted small">{p.user_name}</span>
               {#if p.settings?.address4}<span class="muted tiny mono">{p.settings.address4}</span>{/if}
@@ -138,21 +138,5 @@
     padding: 14px;
     border: 1px dashed var(--border-strong);
     border-radius: var(--radius-sm);
-  }
-  .peers {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 260px;
-    overflow: auto;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-  }
-  .peer {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    cursor: pointer;
   }
 </style>

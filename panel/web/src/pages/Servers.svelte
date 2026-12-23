@@ -96,12 +96,12 @@
   }
 </script>
 
-<PageHead title="Server" subtitle="VPN-Instanzen auf diesem System" helpTitle="Server und Portweiterleitungen" helpWide>
+<PageHead subtitle="VPN-Instanzen auf diesem System" helpTitle="Server und Portweiterleitungen" helpWide>
   {#snippet help()}
     <p>Pro Protokoll sind mehrere Server möglich, z. B. ein zweiter WireGuard-Server auf UDP 51821 für ein eigenes Netz.</p>
     <PortHelp ports={servers.filter((s) => s.enabled).flatMap((s) => (s.ports || []).map((p) => ({ ...p, server: s.name })))} />
   {/snippet}
-  <button class="btn primary" onclick={openNew}><Icon name="plus" size={16} /> Server hinzufügen</button>
+  <button class="btn primary" onclick={openNew}><Icon name="plus" size={16} /> Server anlegen</button>
 </PageHead>
 
 <div class="grid cols-2">
@@ -160,11 +160,11 @@
   {/each}
 </div>
 {#if loaded && !servers.length}
-  <div class="card empty"><h3>Noch keine Server</h3><p>Lege einen WireGuard-, VLESS-, Hysteria2- oder OpenVPN-Server an.</p><button class="btn primary" onclick={openNew}>Server hinzufügen</button></div>
+  <div class="card empty"><h3>Noch keine Server</h3><p>Lege einen WireGuard-, VLESS-, Hysteria2- oder OpenVPN-Server an.</p><button class="btn primary" onclick={openNew}>Server anlegen</button></div>
 {/if}
 
 
-<Modal bind:open title={cur ? `${cur.name} bearbeiten` : 'Server hinzufügen'} width={680}>
+<Modal bind:open title={cur ? `${cur.name} bearbeiten` : 'Server anlegen'} width={680}>
   <div class="stack">
     {#if !cur}
       <div class="grid cols-2" style="gap:10px">
