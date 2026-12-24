@@ -155,6 +155,8 @@ func (in *instance) serveSOCKS(c net.Conn, ip netip.Addr) {
 	reply(0)
 	_ = c.SetDeadline(time.Time{})
 	m.idle = true
+	m.flow = openFlow(rt.id, net.JoinHostPort(host, strconv.Itoa(port)), up)
+	defer m.flow.close()
 	relay(rw{br, m}, up)
 }
 
@@ -166,6 +168,7 @@ func (in *instance) serveHTTP(c net.Conn, ip netip.Addr) {
 	var rt *peerRT
 	var t *tracked
 	defer func() {
+		m.flow.close()
 		if t != nil {
 			t.done()
 		}
@@ -217,6 +220,8 @@ func (in *instance) serveHTTP(c net.Conn, ip netip.Addr) {
 				return
 			}
 			_, _ = io.WriteString(client, "HTTP/1.1 200 Connection established\r\n\r\n")
+			m.flow.close()
+			m.flow = openFlow(rt.id, req.Host, up)
 			relay(rw{br, m}, up)
 			return
 		}
@@ -229,6 +234,15 @@ func (in *instance) serveHTTP(c net.Conn, ip netip.Addr) {
 			req.Header.Del(h)
 		}
 		t.setGroup(-1)
+		// einfache Anfragen: eine Verbindung zum Proxy kann nacheinander verschiedene Ziele haben
+		target := req.URL.Host
+		if req.URL.Port() == "" {
+			target = net.JoinHostPort(req.URL.Hostname(), "80")
+		}
+		if m.flow == nil || m.flow.addr != target {
+			m.flow.close()
+			m.flow = openFlow(rt.id, target, nil)
+		}
 		resp, err := in.httpTransport(rt).RoundTrip(req) // Körper kommt über br (gezählt)
 		if err != nil {
 			_, msg := in.dialReason(req.URL.Host, err)

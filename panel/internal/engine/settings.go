@@ -82,7 +82,7 @@ func ValidateSetting(k, v string) (string, error) {
 		if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 90 {
 			return "", fmt.Errorf("Tägliche Wiederherstellungspunkte: 1 bis 90 behalten")
 		}
-	case "trust_cloudflare", "update_check", "backup_auto", "dns_enabled", "private_block", "dns_public", "dns_auto", "dns_tls", "login_lock_grow", "pkg_refresh":
+	case "trust_cloudflare", "update_check", "backup_auto", "dns_enabled", "private_block", "dns_public", "dns_auto", "dns_tls", "login_lock_grow", "pkg_refresh", "dpi_enabled", "dpi_hosts":
 		if v != "0" && v != "1" {
 			v = "0"
 		}
@@ -98,6 +98,19 @@ func ValidateSetting(k, v string) (string, error) {
 		if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 365 {
 			return "", fmt.Errorf("DNS-Protokoll: Tage von 0 bis 365")
 		}
+	case "dpi_days":
+		if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 365 {
+			return "", fmt.Errorf("Verkehrsanalyse: 1 bis 365 Tage aufbewahren")
+		}
+	case "dpi_skip":
+		var ids []string
+		for _, f := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+			if n, err := strconv.ParseInt(f, 10, 64); err != nil || n <= 0 {
+				return "", fmt.Errorf("Verkehrsanalyse: ausgenommene Nutzer als IDs angeben")
+			}
+			ids = append(ids, f)
+		}
+		v = strings.Join(ids, ",")
 	case "private_allow":
 		list, err := ParsePrivateAllow(v)
 		if err != nil {

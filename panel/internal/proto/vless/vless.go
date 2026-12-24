@@ -23,7 +23,7 @@ const (
 	xrayCfg     = "/usr/local/etc/xray/config.json"
 	xrayNew     = "/usr/local/etc/xray/config.new.json" // Xray erkennt das Format an der Endung
 	backendBase = 8443
-	markBase    = 0x5600 // Markierung = markBase + Nutzer-ID
+	markBase    = proto.MarkBase // Markierung = markBase + Nutzer-ID
 )
 
 type Target struct {
@@ -278,6 +278,11 @@ func (d Driver) Apply(env *proto.Env, servers []*proto.ServerBundle) error {
 			uid := int64(0)
 			if in.cfg.Shaping && (pb.RateDown > 0 || pb.RateUp > 0) {
 				limited[pb.User.ID] = lim{pb.RateDown, pb.RateUp}
+				byUser[pb.User.ID] = appendUnique(byUser[pb.User.ID], email(pb.Peer))
+				uid = pb.User.ID
+			} else if env.Global.DPI && pb.RateDown <= 0 && pb.RateUp <= 0 {
+				// Verkehrsanalyse: eigene Markierung auch ohne Tempo-Limit (keine Drosselung – limited fehlt).
+				// Hat der Nutzer ein Limit, das dieser Server nicht durchsetzt, bleibt er unmarkiert.
 				byUser[pb.User.ID] = appendUnique(byUser[pb.User.ID], email(pb.Peer))
 				uid = pb.User.ID
 			}

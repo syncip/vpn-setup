@@ -258,6 +258,27 @@ func (m *Manager) routeLocked(gid int64, host string, useOv bool) []RouteChoice 
 	return out
 }
 
+// ExitSlots: Platz (Markierung) → Ausgang.
+func (m *Manager) ExitSlots() map[int]int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[int]int64{}
+	for _, e := range m.lastExits {
+		if e.Slot > 0 {
+			out[e.Slot] = e.ID
+		}
+	}
+	return out
+}
+
+// ExitOfMark: Ausgang laut Markierung einer Verbindung (0 = direkt).
+func ExitOfMark(slots map[int]int64, mark uint32) int64 {
+	if mark&pinBit == 0 {
+		return 0
+	}
+	return slots[int(mark&MarkMask>>24)-64]
+}
+
 // ExitName: Name eines Ausgangs (für Meldungen).
 func (m *Manager) ExitName(id int64) string {
 	m.mu.Lock()

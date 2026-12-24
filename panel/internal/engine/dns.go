@@ -838,6 +838,7 @@ func (g *dnsGate) handleWith(e *Engine, src netip.Addr, s *srcPolicy, query []by
 		}
 		e.noteNames(group, name, answerAddrs(resp)) // passive Erkennung: Adresse → Name
 	}
+	e.dpi.learnName(s.peer, name, resp)
 	detail := ""
 	if matched {
 		if q.Type == dnsmessage.TypeA {

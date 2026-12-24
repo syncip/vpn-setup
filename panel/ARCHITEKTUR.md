@@ -28,6 +28,7 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 - `users.go` Server, Tarife, Nutzer, Zugänge · `traffic.go` Verkehr je Stunde (Zugänge, Ausgänge) · `grouptraffic.go` je Gruppe
 - `smarttraffic.go` SmartDNS-Verkehr je Stunde · `objects.go` freie Objekte (exit, group, iplist, route, dnsprofile, smartdns, alarm, …)
 - `admins.go` Ereignisse, Admins, Sitzungen, Anmeldeprotokoll, DB-Kopie für Sicherungen · `loginlock.go` · `dnslog.go` · `blockcheck.go`
+- `dpi.go` Verkehrsanalyse je Stunde (`dpi_traffic`): buchen, Summen, Verlauf, löschen
 
 ### `engine` – Logik, Anwenden, Hintergrunddienste
 - **Kern:** `engine.go` (Engine-Typ, `settingDefaults`, `Apply`, Zusammenstellen) · `collect.go` (Statistik einsammeln, Abfragen für UI/Abo)
@@ -40,6 +41,7 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
   · `dns_onion.go` (.onion nur über den DNSPort eines Tor-Ausgangs, sonst NXDOMAIN) · `dnsext.go` (Geräte ohne VPN) · `encdns.go` (DoH/DoT) · `encdns_acme.go` (Let's Encrypt, Cloudflare) · `geo.go`
   · `unbound.go` (Selbstprüfung) · `unbound_groups.go` (Unbound je Gruppe)
 - **SmartDNS:** `smartdns.go` (Profile, Zuordnung, nft) · `smartproxy.go` (SNI-Proxy für Geräte ohne VPN) · `smartstats.go` (Statistik, nft-Zähler)
+- **Verkehrsanalyse:** `dpi.go` (`RunDPI`: Mitschnitt, conntrack-Abfrage alle 10 s, Zuordnung Verbindung → Nutzer/Gerät/Ausgang, Tabelle `inet vpndpi`) · `dpi_demo.go` · Labortest `dpi_lab_test.go` (Tag `lab`)
 - **Betrieb:** `notify.go` (Mail) · `alarms.go` · `attention.go` („Braucht Aufmerksamkeit“) · `hoststats.go` · `portcheck.go`
   · `exithist.go` (Live-Verlauf der Ausgänge, 30 Min.) · `update.go` (Update-Prüfung) · `selfupdate.go` (**Update aus dem Panel**, Wächter) · `points.go` (Wiederherstellungspunkte) · `backupremote.go` (tägliche externe Sicherung)
   · `pkgupdate.go` (Paket-Updates anzeigen) · `pkgauto.go` (automatisch einspielen, unattended-upgrades) · `legacy.go` (Übernahme Bash-Setup) · `singbox.go` · `connlimit.go` · `lock_*.go`, `disk_*.go`
@@ -50,6 +52,7 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 - `objects.go` Ausgänge und Gruppen · `exitstats.go` Statistik der Ausgänge · `iplists.go` · `routes.go` Ziel-Regeln · `chains.go` Kaskade über Ziel-Regeln · `netaccess.go`
 - `dns.go` (Einstellungen, Filterprofile) · `dns_lists.go` (Blocklisten, Protokoll) · `dnsext.go` · `smartdns.go` · `smartstats.go`
 - `effective.go` + `effective_kinds.go` („Was gilt?“) · `topology.go` (Netzwerkkarte) · `live.go` · `status.go` · `search.go` · `layout.go`
+- `dpi.go` Verkehrsanalyse: `GET /dpi` (Auswertung, Filter, Flussbild `dpiSankey`), `/dpi/live`, `/dpi/reset`
 - `alarms.go` · `points.go` (Update installieren/Rücksprung, Wiederherstellungspunkte) · `backupremote.go` (externe Sicherung) · `sub.go` (Abo-Auslieferung)
 - `period.go` **Zeitraum/Gliederung aller Verläufe** (`?from&to&grain&tz`, stündlich gespeichert → Tag/Woche/Monat hier gebildet),
   `calStarts` (heute/Woche/Monat/Jahr); Verkehr: `users.go` (`series`, `trafficTotals`), Server: `servers.go` (`serverTotals`), Ausgänge: `exitstats.go` (`exitLive`, `exitTraffic`, `exitTotals`)
@@ -60,8 +63,10 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
   - `wireguard/` (+ `netutil.go`) · `openvpn/` (+ `pki.go`, `mgmt.go`) · `hysteria2/` · `vless/vless.go` (eine Datei)
   - `proxy/` im Panel-Prozess: `proxy.go` (Treiber) · `runtime.go` · `dial.go` · `protocols.go` (SOCKS5/HTTP) · `stats.go` · `notes.go`
 - `shaping/` tc-Drosselung (eth0 + ifb) für alle Protokolle
+- Verkehrsanalyse: `proto.Streamer` (Treiber, die ihre Verbindungen selbst kennen: `hysteria2`, `proxy/flows.go`); VLESS markiert je Nutzer (`proto.MarkBase`)
 
 ### Weitere Pakete
+- `dpi/` Paketerkennung ohne Abhängigkeiten: `packet.go` (Sniffer) · `tls.go`, `quic.go` (Zielname) · `filter.go` (Kernelfilter, nur Verbindungsanfänge) · `capture_linux.go` · `conntrack.go` · **`apps.go` Anwendungen, Kategorien und ihre Domains** (neue Anwendung = eine Zeile)
 - `exits/` externe VPNs: `exits.go` (Manager, Modelle) · `parse.go` (Configs bereinigen) · `health.go` (Prüfung) · `rotate.go` · `standby.go`
   · `cascade.go` · `pins.go` (weicher Wechsel) · `override.go` · `passive.go` · `blockcfg.go` · `tor.go` · `onion.go` (.onion: Schein-Adressen 198.18.0.0/15 fest an ihre Tor-Instanz) · `mark_*.go`
 - `backup/` `backup.go` (Format, Einspielen beim Start) · `points.go` (Wiederherstellungspunkte) · `remote/` (Ziele WebDAV, SFTP, Ordner für den Testmodus)
@@ -73,14 +78,14 @@ Einstieg für Änderungen: **erst hier nachsehen, dann nur die betroffene Datei 
 - `App.svelte` Rahmen, Routen · `lib/nav.js` Menü (Titel, Reiter und Suche kommen daraus) · `lib/settings.js` Verzeichnis aller Einstellungen · `lib/state.svelte.js` Anmeldung, Meta, Route, `MOVED`, `openSetting` · `lib/api.js` `get/post/put/del/run/postFile/upload`
 - `lib/period.js` (Zeitraum-Wahl, Kalender-Abschnitte; Gegenstück zu `api/period.go`) · `lib/format.js` (bytes, speed, date, ago …) · `lib/live.svelte.js` (`/api/live` alle 2 s) · `lib/layout.svelte.js` · `lib/pick.js` · `lib/exitstate.js`
 - **Seiten:** `Overview` · `Users`, `UserDetail` · `Servers` · `Network` (Übersicht/Aufbau/Zugriff) · `Proxy` (Ausgänge, Limits, Gruppen, Proxy-Server)
-  · `IPLists` · `DNS` · `Stats` · `Health` (Zustand, Updates, Ereignisse) · `Effective` · `Backup` (Sicherung) · `Settings` (Hülle; Seiten in `pages/settings/`: `All`, `General`, `Security`, `DNSSettings`, `Notify`, `Admins`, `Account`) · `Plans` · `Login`
+  · `IPLists` · `DNS` · `Traffic` (Verkehrsanalyse; Filter und Farben in `lib/dpi.svelte.js`) · `Stats` · `Health` (Zustand, Updates, Ereignisse) · `Effective` · `Backup` (Sicherung) · `Settings` (Hülle; Seiten in `pages/settings/`: `All`, `General`, `Security`, `DNSSettings`, `Notify`, `Admins`, `Account`) · `Plans` · `Login`
 - **Große Seiten** haben Abschnittsmarken `// ---------- … ----------` im Skript und `{#if tab === '…'}` im Markup:
   - `DNS.svelte`: Übersicht, Protokoll, Filterprofile, SmartDNS, SmartDNS-Statistik, Blocklisten, Blocklisten durchsuchen
   - `Proxy.svelte`: Übersicht, Prüfen, Ausgang Ping/Speedtest, Ausgänge, Limits, Gruppen, Proxy-Server
 - **Formulare:** `SettingsCard` + `Setting` (Zeile: links Name und Erklärung, rechts Feld) + eine `SaveBar` je Seite, `lib/form.svelte.js` (Änderungen merken) · `Switch` · `Confirmed` (Panel-Passwort/2FA) · `Loading`
 - **Bausteine:** `PageHead` (Seitenkopf) · `Chart` (alle Grafiken, `grain` = Kalender-Balken) · `PeriodPicker` (Zeitraum-Wahl, gespeichert als layout `period:<id>`) · `TrafficChart` · `Board` (anordenbare Fenster) · `Modal`, `Confirm`, `Info`, `Fold`, `Picker`
   · `TopologyMap`, `BuildMap` (Netzwerkkarten) · `RouteRules`, `PeerRoutes` · `DNSExternal`, `DNSLive`, `DNSListBrowser`
-  · `SmartLive`, `SmartStats` · `ExitLive`, `ExitTraffic` (beide mit `exit` = ein Ausgang), `ExitDetail`, `ServerDetail`, `CompareTable` (Vergleich heute/Woche/Monat/Jahr; Statistik → Server/Ausgänge) · `PanelUpdate`, `UpdatesPanel`, `RestorePoints`, `RemoteBackup` · `AlarmsPanel` · `NetAccess` · `StatTile` (Kennzahl mit Verlauf), `Donut` (beide DNS-Übersicht)
+  · `SmartLive`, `SmartStats` · `ExitLive`, `ExitTraffic` (beide mit `exit` = ein Ausgang), `ExitDetail`, `ServerDetail`, `CompareTable` (Vergleich heute/Woche/Monat/Jahr; Statistik → Server/Ausgänge) · `PanelUpdate`, `UpdatesPanel`, `RestorePoints`, `RemoteBackup` · `AlarmsPanel` · `NetAccess` · `StatTile` (Kennzahl mit Verlauf), `Donut` (beide DNS-Übersicht) · `Sankey`, `ShareList`, `TrafficFlows` (Verkehrsanalyse)
 
 ### Gestaltungsregeln (bitte einhalten)
 

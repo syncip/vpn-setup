@@ -62,6 +62,7 @@ type Engine struct {
 	pts       pointState    // Wiederherstellungspunkte (points.go)
 	rem       remoteState   // externe Sicherung (backupremote.go)
 	self      selfUpdate    // Update aus dem Panel (selfupdate.go)
+	dpi       dpiState      // Verkehrsanalyse (dpi.go)
 }
 
 func New(st *store.Store, sys system.Runner, cfg Config) *Engine {
@@ -125,8 +126,12 @@ var settingDefaults = map[string]string{
 	"smtp_user":           "",
 	"mail_from":           "",
 	"notify_events":       "exit,unbound,cert,update,error,lockout,backup",
-	"backup_auto":         "1", // täglich einen Wiederherstellungspunkt anlegen
-	"backup_keep":         "7", // so viele tägliche Punkte behalten
+	"dpi_enabled":         "0",  // Verkehrsanalyse (dpi.go): Ziele und Anwendungen je Gerät aufzeichnen
+	"dpi_days":            "30", // … so viele Tage aufbewahren
+	"dpi_hosts":           "1",  // … mit Zielnamen (0 = nur Anwendung und Kategorie)
+	"dpi_skip":            "",   // … ausgenommene Nutzer (IDs, mit Komma)
+	"backup_auto":         "1",  // täglich einen Wiederherstellungspunkt anlegen
+	"backup_keep":         "7",  // so viele tägliche Punkte behalten
 }
 
 func (e *Engine) Setting(k string) string { return e.St.GetSetting(k, settingDefaults[k]) }
@@ -162,7 +167,7 @@ func (e *Engine) Global() proto.Global {
 	rt := e.routing()
 	return proto.Global{ServerHost: e.Setting("server_host"), OutIf: e.Setting("out_interface"), XrayAPI: e.Setting("xray_api"),
 		DataDir: e.Cfg.DataDir, HookURL: hook, PublicPort: atoi(e.Setting("public_port"), 443), Groups: e.groupRoutes(), ACLs: e.acls(),
-		Policies: rt.Policies, ServerPolicies: rt.ServerPolicies, TargetLists: rt.TargetLists, PanelDNS: e.Setting("dns_enabled") == "1", Net: rt.Net, Private: rt.Private}
+		Policies: rt.Policies, ServerPolicies: rt.ServerPolicies, TargetLists: rt.TargetLists, PanelDNS: e.Setting("dns_enabled") == "1", DPI: e.Setting("dpi_enabled") == "1", Net: rt.Net, Private: rt.Private}
 }
 
 func (e *Engine) Env() *proto.Env {

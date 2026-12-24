@@ -4,6 +4,7 @@ package hysteria2
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"regexp"
 	"sort"
@@ -61,6 +62,66 @@ func (Driver) Collect(env *proto.Env, servers []*proto.ServerBundle) (map[int64]
 		return res, fmt.Errorf("%s", strings.Join(errs, "; "))
 	}
 	return res, nil
+}
+
+// Streams: laufende TCP-Verbindungen mit Ziel und Menge (Verkehrsanalyse). UDP (z. B. QUIC) führt
+// Hysteria dort nicht auf.
+func (Driver) Streams(env *proto.Env, servers []*proto.ServerBundle) ([]proto.Stream, error) {
+	if env.Sys.DryRun() {
+		return nil, nil
+	}
+	var out []proto.Stream
+	var errs []string
+	for _, sb := range servers {
+		if !sb.Server.Enabled {
+			continue
+		}
+		var dump streamDump
+		if err := statsCall(sb.Server, "GET", "/dump/streams", nil, &dump); err != nil {
+			errs = append(errs, sb.Server.Name+": "+err.Error())
+			continue
+		}
+		out = append(out, dump.streams(sb)...)
+	}
+	if len(errs) > 0 {
+		return out, fmt.Errorf("%s", strings.Join(errs, "; "))
+	}
+	return out, nil
+}
+
+type streamDump struct {
+	Streams []struct {
+		Auth       string `json:"auth"`
+		Connection uint64 `json:"connection"`
+		Stream     uint64 `json:"stream"`
+		Req        string `json:"req_addr"`
+		Hooked     string `json:"hooked_req_addr"` // Name laut Sniffing
+		Tx         int64  `json:"tx"`
+		Rx         int64  `json:"rx"`
+	} `json:"streams"`
+}
+
+func (d streamDump) streams(sb *proto.ServerBundle) []proto.Stream {
+	peers := map[string]int64{}
+	for _, pb := range sb.Peers {
+		peers[peerID(pb.Peer)] = pb.Peer.ID
+	}
+	var out []proto.Stream
+	for _, s := range d.Streams {
+		addr := s.Req
+		if s.Hooked != "" {
+			addr = s.Hooked
+		}
+		host, port, err := net.SplitHostPort(addr)
+		id, ok := peers[s.Auth]
+		if err != nil || !ok {
+			continue
+		}
+		p, _ := strconv.ParseUint(port, 10, 16)
+		out = append(out, proto.Stream{ID: fmt.Sprintf("hy%d/%d/%d", sb.Server.ID, s.Connection, s.Stream), Peer: id,
+			Host: host, Port: uint16(p), Up: s.Tx, Down: s.Rx})
+	}
+	return out
 }
 
 // ---------- Links und Konfiguration ----------

@@ -18,6 +18,7 @@
   import Backup from './pages/Backup.svelte';
   import Health from './pages/Health.svelte';
   import Stats from './pages/Stats.svelte';
+  import Traffic from './pages/Traffic.svelte';
   import { session, meta, toasts, route, go, moved, status } from './lib/state.svelte.js';
   import { NAV, current } from './lib/nav.js';
   import { get, post } from './lib/api.js';
@@ -246,6 +247,8 @@
         <DNS tab={parts[1] || 'overview'} />
       {:else if section === '/stats'}
         <Stats tab={parts[1] || 'traffic'} id={Number(parts[2]) || 0} />
+      {:else if section === '/traffic'}
+        <Traffic tab={parts[1] || 'overview'} />
       {:else if section === '/settings'}
         <Settings tab={parts[1] || 'all'} />
       {:else if section === '/system' && parts[1] === 'effective'}

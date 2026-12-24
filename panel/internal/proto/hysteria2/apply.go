@@ -379,6 +379,7 @@ func statsCall(srv *store.Server, method, path string, in, out any) error {
 		return err
 	}
 	req.Header.Set("Authorization", proto.Str(srv.State, "stats_secret"))
+	req.Header.Set("Accept", "application/json") // /dump/streams antwortet sonst als Text
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

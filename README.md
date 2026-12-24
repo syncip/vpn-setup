@@ -5,7 +5,7 @@ Nutzer, Tarife, Datenvolumen, Drosselung und Login mit 2FA. Für Debian 13 oder 
 
 ## Oberfläche
 
-**Menü** (Seitenleiste, links): acht Bereiche, jeder mit seinen Unterseiten. Der Seitentitel heißt wie der Menüpunkt.
+**Menü** (Seitenleiste, links): neun Bereiche, jeder mit seinen Unterseiten. Der Seitentitel heißt wie der Menüpunkt.
 
 | Bereich | Unterseiten |
 |---|---|
@@ -14,6 +14,7 @@ Nutzer, Tarife, Datenvolumen, Drosselung und Login mit 2FA. Für Debian 13 oder 
 | **Server** | Server, WireGuard-Netze (Geräte, Sternkarte, Zugriffsmatrix), Zugriff zwischen Netzen |
 | **Routing** | Übersicht, Karte (Aufbau/Live), Ausgänge, Gruppen, Ziel-Regeln, IP-Listen, Proxy-Server |
 | **DNS** | Übersicht, Protokoll, Filterprofile, Blocklisten, SmartDNS, Ohne VPN |
+| **Verkehrsanalyse** | Übersicht (Datenfluss), Geräte, Anwendungen, Ziele, Verbindungen (live) |
 | **Statistik** | Verkehr (heute, Woche, Monat, Jahr), Live, Server und Ausgänge (Vergleich, je Server/Ausgang live und Verlauf), DNS, SmartDNS |
 | **System** | Zustand, Was gilt?, Ereignisse, Updates, Sicherung |
 | **Einstellungen** | Alle Einstellungen, Allgemein, Sicherheit, DNS, E-Mail, Alarme, Administratoren, Mein Konto |
@@ -706,6 +707,36 @@ um – deshalb nach dem Update die Config neu laden.
   gemessen. Wer dreimal in Folge oder bei etwa jeder dritten Anfrage ausfällt, pausiert 15 Sekunden bis 2 Minuten und wird
   solange nur als letzter gefragt. Nachgemessen wird mit Kopien echter Anfragen im Hintergrund. Bei „reihum“ setzen
   außerdem deutlich langsamere Server aus.
+
+## Verkehrsanalyse (Deep Packet Inspection)
+
+**Verkehrsanalyse** zeigt, wer welche Anwendung nutzt, wie viel dabei fließt und über welchen Ausgang es in welches Land
+geht. Sie ist **ab Werk aus**. Einschalten: auf der Seite selbst oder unter Einstellungen → Allgemein → Verkehrsanalyse.
+Beim Umschalten startet Xray einmal neu, VLESS-Verbindungen brechen dabei kurz ab.
+
+- **Übersicht:** Flussbild *Nutzer → Anwendung → Weg → Land*, Verlauf je Kategorie und Ranglisten (Anwendungen, Geräte,
+  Ziele, Kategorien, Länder, Wege, Protokolle). Fast alles lässt sich anklicken und wird dann zum Filter; Filter lassen
+  sich kombinieren und gelten auf allen Unterseiten. Ist ein Nutzer gewählt, zeigt das Flussbild seine Geräte.
+- **Geräte, Anwendungen, Ziele:** vollständige Tabellen mit Suche und Sortierung.
+- **Verbindungen:** laufende Verbindungen mit Gerät, Anwendung, Ziel, Port, Weg, Land und Tempo (alle 3 Sekunden).
+- **Zugeordnet:** Anteil des gezählten Verkehrs, den die Analyse erklären kann. Ausgenommene Nutzer senken ihn.
+
+**So funktioniert es:** Das Panel liest nur den Anfang jeder Verbindung mit und erkennt daran Protokoll und Zielnamen
+(TLS, QUIC, HTTP, SSH, BitTorrent, STUN, WireGuard). Fehlt der Name, hilft die Antwort des Panel-DNS an dieses Gerät.
+Die Mengen kommen aus der Verbindungstabelle des Kernels (`conntrack`, `nf_conntrack_acct` schaltet das Panel ein).
+Alles läuft auf dem Server; es wird nichts verschickt und nichts entschlüsselt.
+
+**Datenschutz:** Gespeichert werden Mengen je Stunde, Gerät, Anwendung, Ziel (Domain), Land und Weg, nie Inhalte oder
+vollständige Adressen. Das sind trotzdem personenbezogene Daten: Informiere deine Nutzer vorher. Einstellbar sind die
+Aufbewahrung (Vorgabe 30 Tage), **Zielnamen speichern** (aus = nur Anwendung, Land und Weg) und **ausgenommene Nutzer**.
+**Aufzeichnung löschen** entfernt alles oder nur die Daten des gerade gefilterten Nutzers.
+
+**Grenzen:**
+
+- **Hysteria2** meldet nur TCP-Verbindungen und keinen Weg („Weg unbekannt“); UDP und damit QUIC fehlt.
+- **VLESS** ist je Nutzer unterscheidbar, nicht je Zugang. Mehrere VLESS-Zugänge eines Nutzers erscheinen zusammen.
+- Bei verschlüsseltem Zielnamen (ECH) und fremdem DNS bleibt nur die Adresse.
+- Die Zuordnung zu Anwendungen beruht auf einer eingebauten Domain-Liste (`panel/internal/dpi/apps.go`).
 
 ## IP-Listen
 

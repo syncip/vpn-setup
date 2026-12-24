@@ -86,6 +86,29 @@ type Global struct {
 	Net *NetAccess
 	// Private: Sperre für private Ziele und die eigenen Adressen des Servers (nil = aus).
 	Private *PrivateGuard
+	// DPI: Verkehrsanalyse an – Xray markiert dann die Verbindungen jedes Nutzers (MarkBase + Nutzer-ID),
+	// damit die Engine sie in conntrack zuordnen kann.
+	DPI bool
+}
+
+// MarkBase: untere 24 Bit der Paketmarkierung von Xray = MarkBase + Nutzer-ID (Drosselung, Verkehrsanalyse).
+const MarkBase = 0x5600
+
+// Stream: eine laufende (oder eben beendete) Verbindung laut Dienst – für Protokolle, die selbst
+// verbinden und deren Verkehr conntrack keinem Zugang zuordnen kann (Hysteria2, Proxy).
+type Stream struct {
+	ID       string // eindeutig, solange die Verbindung besteht
+	Peer     int64
+	Host     string // Ziel, wie es das Gerät genannt hat (Name oder Adresse)
+	Port     uint16
+	Local    netip.AddrPort // eigene Verbindung zum Ziel (ungültig = unbekannt)
+	Remote   netip.AddrPort
+	Up, Down int64 // Summen seit Beginn
+}
+
+// Streamer: Treiber, die ihre Verbindungen einzeln kennen.
+type Streamer interface {
+	Streams(env *Env, servers []*ServerBundle) ([]Stream, error)
 }
 
 // ACL: Wer darf sich mit einem Server verbinden?

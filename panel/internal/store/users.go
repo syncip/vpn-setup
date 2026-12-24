@@ -237,6 +237,9 @@ func (s *Store) SaveUser(u *User) error {
 
 func (s *Store) DeleteUser(id int64) error {
 	_, err := s.db.Exec(`DELETE FROM users WHERE id=?`, id)
+	if err == nil {
+		_, err = s.db.Exec(`DELETE FROM dpi_traffic WHERE user_id=?`, id) // Verkehrsanalyse nicht länger als den Nutzer behalten
+	}
 	return err
 }
 

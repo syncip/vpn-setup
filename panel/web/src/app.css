@@ -40,6 +40,15 @@
   --head-y: 10px;
   --cell-y: 9px;
   /* Logo */
+  /* Verkehrsanalyse: Farben der Kategorie-Gruppen (lib/dpi.svelte.js), Reihenfolge auf Farbfehlsicht geprüft */
+  --k-media: #257de0;
+  --k-game: #f47230;
+  --k-chat: #00b894;
+  --k-web: #f2a600;
+  --k-social: #ee7fac;
+  --k-update: #008a17;
+  --k-work: #6a4ce2;
+  --k-rest: #a3abba;
   --brand-1: #5b77ff;
   --brand-2: #3b54d4;
   color-scheme: light;
@@ -68,6 +77,14 @@
     --bad-soft: #3d1c1e;
     --up: #4a5893;
     --down: #6f88ff;
+    --k-media: #338ced;
+    --k-game: #e76624;
+    --k-chat: #00a888;
+    --k-web: #d28e05;
+    --k-social: #e24d8b;
+    --k-update: #0aac23;
+    --k-work: #9887ef;
+    --k-rest: #6b7488;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
@@ -96,6 +113,14 @@
   --bad-soft: #3d1c1e;
   --up: #4a5893;
   --down: #6f88ff;
+  --k-media: #338ced;
+  --k-game: #e76624;
+  --k-chat: #00a888;
+  --k-web: #d28e05;
+  --k-social: #e24d8b;
+  --k-update: #0aac23;
+  --k-work: #9887ef;
+  --k-rest: #6b7488;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.5);
   color-scheme: dark;

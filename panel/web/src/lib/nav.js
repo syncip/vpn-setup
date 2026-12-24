@@ -54,6 +54,18 @@ export const NAV = [
     ],
   },
   {
+    path: '/traffic',
+    label: 'Verkehrsanalyse',
+    icon: 'filter',
+    subs: [
+      ['/traffic', 'Übersicht', 'activity', 'dpi deep packet inspection datenfluss wohin wer anwendungen kategorien'],
+      ['/traffic/devices', 'Geräte', 'phone', 'wer nutzer verbrauch je gerät'],
+      ['/traffic/apps', 'Anwendungen', 'layers', 'apps dienste youtube netflix whatsapp protokolle'],
+      ['/traffic/hosts', 'Ziele', 'globe', 'domains server länder wohin'],
+      ['/traffic/live', 'Verbindungen', 'link', 'live verbindungen laufend jetzt'],
+    ],
+  },
+  {
     path: '/stats',
     label: 'Statistik',
     icon: 'stats',

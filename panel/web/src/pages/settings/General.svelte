@@ -5,14 +5,23 @@
   import SaveBar from '../../components/SaveBar.svelte';
   import Switch from '../../components/Switch.svelte';
   import Loading from '../../components/Loading.svelte';
+  import Picker from '../../components/Picker.svelte';
+  import Icon from '../../components/Icon.svelte';
+  import { userItems } from '../../lib/pick.js';
   import { get, put, run } from '../../lib/api.js';
   import { form } from '../../lib/form.svelte.js';
   import { meta } from '../../lib/state.svelte.js';
 
-  const KEYS = ['server_host', 'panel_host', 'sub_host', 'profile_title', 'sub_update_interval', 'session_hours', 'trust_cloudflare', 'collect_interval', 'traffic_retention', 'exit_speedtest', 'out_interface', 'public_port', 'xray_api'];
+  const KEYS = ['server_host', 'panel_host', 'sub_host', 'profile_title', 'sub_update_interval', 'session_hours', 'trust_cloudflare', 'collect_interval', 'traffic_retention', 'exit_speedtest', 'dpi_enabled', 'dpi_hosts', 'dpi_days', 'dpi_skip', 'out_interface', 'public_port', 'xray_api'];
   const f = form();
   const pick = (all) => Object.fromEntries(KEYS.map((k) => [k, all[k] ?? '']));
   get('/settings').then((r) => f.load(pick(r)));
+
+  // Verkehrsanalyse: ausgenommene Nutzer (dpi_skip = IDs mit Komma)
+  let users = $state([]);
+  get('/users').then((r) => (users = r.users || r || [])).catch(() => {});
+  const skip = $derived((f.v?.dpi_skip || '').split(',').filter(Boolean).map(Number));
+  const setSkip = (ids) => (f.v.dpi_skip = ids.sort((a, b) => a - b).join(','));
   async function save() {
     const r = await run(() => put('/settings', f.data()), 'Einstellungen gespeichert');
     if (!r) return;
@@ -56,6 +65,28 @@
       {@render num('collect_interval', 'Statistik-Intervall', 'Sekunden', 'Wie oft Verkehr und Limits ausgewertet werden.')}
       {@render num('traffic_retention', 'Verlauf aufbewahren', 'Tage', 'Ältere Werte löscht das Panel.')}
       {@render num('exit_speedtest', 'Geschwindigkeitstest der Ausgänge', 'Minuten', '0 = aus. Jeder Test lädt 5 MB über den Ausgang.')}
+    </SettingsCard>
+
+    <SettingsCard title="Verkehrsanalyse" desc="Welche Geräte welche Anwendungen und Ziele nutzen. Informiere deine Nutzer, bevor du einschaltest.">
+      <Setting id="dpi_enabled" label="Verkehrsanalyse" help="Liest den Anfang jeder Verbindung mit, speichert aber keine Inhalte. Beim Umschalten startet Xray einmal neu." inline>
+        <Switch label="Verkehrsanalyse" checked={f.v.dpi_enabled === '1'} onchange={(on) => (f.v.dpi_enabled = on ? '1' : '0')} />
+      </Setting>
+      <Setting id="dpi_hosts" label="Zielnamen speichern" help="Aus = nur Anwendung, Land und Weg, keine Domains." inline>
+        <Switch label="Zielnamen speichern" checked={f.v.dpi_hosts !== '0'} onchange={(on) => (f.v.dpi_hosts = on ? '1' : '0')} />
+      </Setting>
+      {@render num('dpi_days', 'Aufzeichnung aufbewahren', 'Tage', 'Ältere Werte löscht das Panel.')}
+      <Setting id="dpi_skip" label="Ausgenommene Nutzer" help="Ihr Verkehr wird nicht ausgewertet. Verbrauch und Limits gelten weiter.">
+        <div class="stack-sm">
+          <Picker items={userItems(users.filter((u) => !skip.includes(u.id)))} placeholder="Nutzer ausnehmen …" keep={false} onpick={(it) => setSkip([...skip, it.value])} />
+          {#if skip.length}
+            <div class="row wrap" style="gap:6px">
+              {#each skip as id (id)}
+                <button class="badge" style="border:0;cursor:pointer;font:inherit;font-size:var(--fs-sm)" onclick={() => setSkip(skip.filter((x) => x !== id))} title="Wieder auswerten">{users.find((u) => u.id === id)?.name || `Nutzer ${id}`} <Icon name="x" size={12} /></button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      </Setting>
     </SettingsCard>
 
     <SettingsCard title="Technik" desc="Nur ändern, wenn der Server anders aufgebaut ist als vom Setup-Script vorgesehen">

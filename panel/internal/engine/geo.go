@@ -48,7 +48,7 @@ func (e *Engine) countryOf(a netip.Addr) string {
 
 // refreshGeo lädt die Listen neu, wenn fällig (im Hintergrund, nur wenn DNS von außen genutzt wird).
 func (e *Engine) refreshGeo() {
-	if e.Sys.DryRun() || !(e.dnsPublic() || e.encDNSOn()) {
+	if e.Sys.DryRun() || !(e.dnsPublic() || e.encDNSOn() || e.Setting("dpi_enabled") == "1") {
 		return
 	}
 	g := &e.geo

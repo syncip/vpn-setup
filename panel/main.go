@@ -175,6 +175,7 @@ func serve(args []string) {
 		}
 		e.DemoExtSeen()
 		e.DemoSmartStats()
+		e.SeedDemoDPI()
 	}
 	ensureAdmin(e, o)
 
@@ -191,6 +192,8 @@ func serve(args []string) {
 	go e.RunExits(stop)
 	go e.RunBlockCheck(stop)
 	go e.RunLists(stop)
+	dpiDone := make(chan struct{})
+	go func() { e.RunDPI(stop); close(dpiDone) }()
 	go e.RunUnbound(stop)
 	go e.RunNotify(stop, version)
 	go e.RunBackups(stop, version)
@@ -301,6 +304,7 @@ func serve(args []string) {
 	}
 	close(stop)
 	<-done
+	<-dpiDone
 	if restarting {
 		_ = e.St.Close()
 		os.Exit(3)

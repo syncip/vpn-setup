@@ -334,6 +334,7 @@ func (in *instance) dialReason(target string, err error) (kind, msg string) {
 type metered struct {
 	net.Conn
 	rt   *peerRT
+	flow *flow // Ziel der Verbindung (Verkehrsanalyse, nil = aus)
 	idle bool
 }
 
@@ -350,6 +351,7 @@ func (m *metered) Read(b []byte) (int, error) {
 	n, err := m.Conn.Read(b)
 	if n > 0 {
 		m.rt.up.Add(int64(n))
+		m.flow.add(int64(n), 0)
 		m.rt.bUp.take(n)
 	}
 	return n, err
@@ -372,6 +374,7 @@ func (m *metered) Write(b []byte) (int, error) {
 		n, err := m.Conn.Write(chunk)
 		total += n
 		m.rt.down.Add(int64(n))
+		m.flow.add(0, int64(n))
 		if err != nil {
 			return total, err
 		}

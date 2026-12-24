@@ -206,7 +206,7 @@ func (s *Store) Snapshot(path string, withLogs bool) error {
 		return err
 	}
 	defer db.Close()
-	for _, q := range []string{`DELETE FROM dns_log`, `DELETE FROM login_log`, `DELETE FROM login_locks WHERE manual=0`, `VACUUM`} {
+	for _, q := range []string{`DELETE FROM dns_log`, `DELETE FROM dpi_traffic`, `DELETE FROM login_log`, `DELETE FROM login_locks WHERE manual=0`, `VACUUM`} {
 		if _, err := db.Exec(q); err != nil {
 			return err
 		}

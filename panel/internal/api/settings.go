@@ -119,6 +119,7 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	a.E.Log("info", "Einstellungen geändert von "+adminOf(r).Username)
 	a.E.RequestApply()
+	a.E.KickDPI()
 	writeJSON(w, a.E.Settings())
 }
 

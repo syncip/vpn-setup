@@ -17,6 +17,7 @@
   import QR from '../components/QR.svelte';
   import { confirmDialog } from '../components/Confirm.svelte';
   import { get, post, put, del, run } from '../lib/api.js';
+  import { flt } from '../lib/dpi.svelte.js';
   import { bytes, ago, date, rate, duration, isOnline, onlineFor, sinceClock, limitsSummary, toDateInput, fromDateInput, copy, PERIODS, clone } from '../lib/format.js';
   import { go, protocol, toast } from '../lib/state.svelte.js';
 
@@ -162,6 +163,7 @@
     </div>
     <div class="row wrap">
       {#if tab === 'overview'}<LayoutButton />{/if}
+      <button class="btn" onclick={() => ((flt.f = { user: { v: String(id), name: u.name } }), go('/traffic'))} title="Anwendungen und Ziele dieses Nutzers"><Icon name="filter" size={16} /> Verkehrsanalyse</button>
       <button class="btn" onclick={toggleEnabled}><Icon name="power" size={16} /> {u.enabled ? 'Deaktivieren' : 'Aktivieren'}</button>
       <button class="btn danger" onclick={remove}><Icon name="trash" size={16} /> Löschen</button>
     </div>

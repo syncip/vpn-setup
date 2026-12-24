@@ -98,6 +98,10 @@ var migrations = []string{
 	// SmartDNS-Verkehr je Stunde: kind 0 = VPN-Geräte (Teil von traffic), 1 = Geräte ohne VPN über den Proxy
 	`CREATE TABLE smart_traffic (hour INTEGER NOT NULL, kind INTEGER NOT NULL, up INTEGER NOT NULL DEFAULT 0, down INTEGER NOT NULL DEFAULT 0,
 	   PRIMARY KEY (hour, kind));`,
+	// Verkehrsanalyse: wer (Nutzer, Zugang) hat wohin (Ziel, Anwendung, Land) über welchen Ausgang wie viel übertragen, je Stunde
+	`CREATE TABLE dpi_traffic (hour INTEGER NOT NULL, user_id INTEGER NOT NULL, peer_id INTEGER NOT NULL, app TEXT NOT NULL, host TEXT NOT NULL,
+	   proto TEXT NOT NULL, cc TEXT NOT NULL, exit_id INTEGER NOT NULL, up INTEGER NOT NULL DEFAULT 0, down INTEGER NOT NULL DEFAULT 0, conns INTEGER NOT NULL DEFAULT 0,
+	   PRIMARY KEY (hour, user_id, peer_id, host, app, proto, cc, exit_id)) WITHOUT ROWID;`,
 }
 
 // SchemaVersion: Stand der Datenbank, den dieses Programm kennt (für die Prüfung von Sicherungen).
